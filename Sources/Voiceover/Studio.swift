@@ -79,6 +79,9 @@ final class Studio {
     var microphoneAccess = MicrophoneAccess.unknown
     /// The voice timing for the next save of the take under review, in milliseconds.
     var shiftMilliseconds = 0
+    /// The last take that you kept for the video. The bar under the script shows it, so that you
+    /// can share it.
+    var lastTake: Take?
     var notice: Notice?
 
     @ObservationIgnored let sourcePlayer = AVPlayer()
@@ -251,6 +254,7 @@ final class Studio {
             let shown = size.applying(transform)
             let aspectRatio = shown.height == 0 ? 1 : abs(shown.width / shown.height)
             closeTake()
+            lastTake = nil
             video = VideoSource(url: url, length: length, aspectRatio: aspectRatio)
             sourcePlayer.replaceCurrentItem(with: AVPlayerItem(asset: asset))
         } catch {
