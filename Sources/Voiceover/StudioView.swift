@@ -105,10 +105,16 @@ struct StudioToolbar: ToolbarContent {
             .help("Open a video and a script")
             .disabled(studio.isBusy)
         }
-        ToolbarItemGroup(placement: .primaryAction) {
-            MicrophonePicker(studio: studio)
-            LevelMeter(studio: studio)
+        ToolbarItem(placement: .primaryAction) {
+            HStack(spacing: 12) {
+                MicrophonePicker(studio: studio)
+                LevelMeter(studio: studio)
+            }
+            .padding(.horizontal, 10)
+        }
+        ToolbarItem(placement: .primaryAction) {
             RecordButton(studio: studio)
+                .padding(.leading, 8)
         }
     }
 }
@@ -160,6 +166,7 @@ struct RecordButton: View {
                 Label("Stop", systemImage: "stop.fill")
                     .labelStyle(.titleAndIcon)
             }
+            .buttonStyle(.borderedProminent)
             .keyboardShortcut(.cancelAction)
             .help("Stop the take (Esc)")
         } else {
@@ -169,6 +176,7 @@ struct RecordButton: View {
                 Label("Record", systemImage: "record.circle")
                     .labelStyle(.titleAndIcon)
             }
+            .buttonStyle(.borderedProminent)
             .tint(.red)
             .disabled(!studio.canRecord)
             .help(studio.recordBlocker ?? "Record a take (⌘R)")
@@ -181,18 +189,22 @@ struct LevelMeter: View {
     let studio: Studio
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.05)) { _ in
-            let fraction = CGFloat(min(max((studio.microphoneLevel + 60) / 60, 0), 1))
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.quaternary)
-                    Capsule()
-                        .fill(fraction > 0.95 ? Color.red : fraction > 0.8 ? .yellow : .green)
-                        .frame(width: geometry.size.width * fraction)
+        HStack(spacing: 6) {
+            Image(systemName: "mic.fill")
+                .foregroundStyle(.secondary)
+            TimelineView(.periodic(from: .now, by: 0.05)) { _ in
+                let fraction = CGFloat(min(max((studio.microphoneLevel + 60) / 60, 0), 1))
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.quaternary)
+                        Capsule()
+                            .fill(fraction > 0.95 ? Color.red : fraction > 0.8 ? .yellow : .green)
+                            .frame(width: geometry.size.width * fraction)
+                    }
                 }
             }
+            .frame(width: 90, height: 6)
         }
-        .frame(width: 90, height: 6)
         .help("The microphone level. Speak, and make sure that the bar moves.")
         .accessibilityLabel("Microphone level")
     }
