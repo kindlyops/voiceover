@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voiceover: record the narration for a video, line by line</title>
+<meta name="description" content="Voiceover is a Mac app that shows your script in large text at the right time while the video plays, records your voice in sync, and puts it on the video.">
+<meta name="theme-color" content="#1b1830" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#26223f">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Voiceover">
+<meta property="og:description" content="Say each line when the video gets there. A teleprompter and recorder for the voiceover of a demo video, on the Mac.">
+<meta property="og:image" content="https://statik.github.io/voiceover/assets/og.jpg">
+<meta property="og:url" content="https://statik.github.io/voiceover/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-64.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Courier+Prime:wght@400;700&display=swap">
+<style>
+  :root {
+    color-scheme: light dark;
+    --ink: #26223f;
+    --flamingo: #ec7f9b;
+    --gold: #f4b544;
+    --cream: #fff3dc;
+    --rec: #e5484d;
+    /* light-dark() takes the light color, then the dark color. In the dark, the page is the
+       night water under the dusk sky of the art. */
+    --page: light-dark(#efeaf5, #1b1830);
+    --surface: light-dark(#e4dcef, #242040);
+    --panel: light-dark(var(--ink), #383163);
+    --text: light-dark(var(--ink), #efeaf5);
+    --text-soft: light-dark(#57506e, #b7aecd);
+    --rule: light-dark(#d3c9e2, #3a3460);
+    --rule-strong: light-dark(var(--ink), #8a82a8);
+    --link: light-dark(#1f6a74, #7ccbd3);
+    --shadow: light-dark(rgb(38 34 63 / 0.28), rgb(0 0 0 / 0.55));
+    --display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+    --script: "Courier Prime", "Courier New", ui-monospace, monospace;
+    --wrap: 72rem;
+    --gutter: clamp(1.25rem, 4vw, 2.5rem);
+  }
+
+  /* The toggle in the top bar sets data-theme. Without it, the page follows the system. */
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+  }
+
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text);
+    font-family: var(--display);
+    font-optical-sizing: auto;
+    font-size: 1.125rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  img { display: block; max-width: 100%; height: auto; }
+
+  a { color: var(--link); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; border-radius: 4px; }
+
+  h1, h2, h3 { margin: 0; text-wrap: balance; }
+
+  p { margin: 0 0 1rem; max-width: 66ch; }
+
+  code, kbd, pre, .script { font-family: var(--script); }
+
+  code { font-size: 0.95em; }
+
+  .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); }
+
+  /* Top bar */
+
+  .topbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem 1.75rem;
+    padding-block: 1.25rem;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--text);
+    font-weight: 700;
+    font-size: 1.3125rem;
+    text-decoration: none;
+  }
+
+  .brand img { width: 2.5rem; height: 2.5rem; margin: -0.3rem; }
+
+  .topbar nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem 1.25rem;
+    font-size: 1rem;
+  }
+
+  .topbar nav a, .github { color: var(--text); text-decoration: none; font-weight: 500; }
+  .topbar nav a:hover, .github:hover { text-decoration: underline; }
+
+  .tools { display: flex; align-items: center; gap: 1.25rem; font-size: 1rem; }
+
+  .github { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .github svg { width: 1.1rem; height: 1.1rem; fill: currentColor; }
+
+  /* The toggle for dark mode: a sun on the left, or a moon on the right. */
+
+  .theme-switch {
+    position: relative;
+    width: 3.25rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 2px solid var(--text);
+    border-radius: 999px;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .theme-switch:hover { background: var(--surface); }
+
+  .theme-switch::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0.2rem;
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 50%;
+    background: var(--gold);
+    translate: 0 -50%;
+    transition: left 0.2s ease-out, background-color 0.2s, box-shadow 0.2s;
+  }
+
+  .theme-switch[aria-checked="true"]::before {
+    left: calc(100% - 1.25rem);
+    background: transparent;
+    box-shadow: inset 0.3rem -0.15rem 0 0 var(--cream);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .theme-switch::before { transition: none; }
+  }
+
+  /* Hero: the prompter on the dusk scene */
+
+  .stage {
+    position: relative;
+    aspect-ratio: 2 / 1;
+    border-radius: 1.25rem;
+    overflow: hidden;
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  .stage .art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 74% 70%;
+  }
+
+  .prompter {
+    position: relative;
+    width: min(44rem, 64%);
+    padding: clamp(1.5rem, 4.5vw, 3.25rem);
+  }
+
+  .cue-line {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    margin: 0;
+    font-family: var(--script);
+    font-size: 1.0625rem;
+    color: rgb(255 243 220 / 0.78);
+  }
+
+  .rec { display: inline-flex; align-items: center; gap: 0.45em; font-weight: 700; color: var(--cream); }
+
+  .rec::before {
+    content: "";
+    width: 0.7em;
+    height: 0.7em;
+    border-radius: 50%;
+    background: var(--rec);
+    box-shadow: 0 0 0 0.25em rgb(229 72 77 / 0.28);
+  }
+
+  .stage h1 {
+    margin: 0.6rem 0 1.1rem;
+    font-size: clamp(2.25rem, 4.7vw, 4rem);
+    font-stretch: 90%;
+    font-weight: 700;
+    line-height: 1.03;
+    letter-spacing: -0.012em;
+  }
+
+  .line-bar {
+    height: 0.4rem;
+    border-radius: 0.2rem;
+    background: rgb(255 243 220 / 0.22);
+    overflow: hidden;
+  }
+
+  .line-bar span {
+    display: block;
+    height: 100%;
+    background: var(--gold);
+    transform-origin: left;
+    transform: scaleX(0.62);
+    animation: line-time 5.5s cubic-bezier(0.3, 0.1, 0.3, 1) 0.4s both;
+  }
+
+  @keyframes line-time { from { transform: scaleX(0.03); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .line-bar span { animation: none; }
+  }
+
+  .next {
+    margin: 1.1rem 0 0;
+    font-size: clamp(1.0625rem, 1.9vw, 1.4rem);
+    font-weight: 500;
+    line-height: 1.3;
+    color: rgb(255 243 220 / 0.66);
+  }
+
+  .intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 1.5rem 3rem;
+    align-items: start;
+    padding-block: 2.25rem 1rem;
+  }
+
+  .lead { font-size: 1.25rem; line-height: 1.55; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.9rem;
+    padding: 0.6rem 1.35rem;
+    border-radius: 999px;
+    border: 2px solid var(--text);
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+    line-height: 1.2;
+  }
+
+  .button:hover { background: var(--surface); text-decoration: none; }
+  .button.primary { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+  .button.primary:hover { background: #f7c464; border-color: #f7c464; }
+
+  .fine { flex-basis: 100%; margin: 0.25rem 0 0; font-size: 0.9375rem; color: var(--text-soft); }
+
+  /* Sections read like lines of a script: a cue time, then the line. */
+
+  .cue {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    column-gap: 2rem;
+    padding-block: clamp(3.5rem, 8vw, 6rem);
+    border-top: 1px solid var(--rule);
+  }
+
+  .cue-time {
+    margin: 0;
+    padding-top: 0.7rem;
+    font-family: var(--script);
+    font-size: 1.0625rem;
+    color: var(--text-soft);
+  }
+
+  .cue h2 {
+    margin-bottom: 0.9rem;
+    max-width: 24ch;
+    font-size: clamp(1.875rem, 3.6vw, 2.75rem);
+    font-stretch: 94%;
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.008em;
+  }
+
+  h3 { font-size: 1.1875rem; line-height: 1.3; font-weight: 650; margin-bottom: 0.3rem; }
+
+  /* The screenshot with numbered marks */
+
+  .shot { position: relative; margin: 2.25rem 0 0; }
+
+  .shot img { width: 100%; filter: drop-shadow(0 1.25rem 2.5rem var(--shadow)); }
+
+  .mark, .num {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--gold);
+    color: var(--ink);
+    font-weight: 700;
+    font-size: 0.95rem;
+    line-height: 1;
+  }
+
+  .mark {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    translate: -50% -50%;
+    box-shadow: 0 0 0 3px var(--ink);
+  }
+
+  .callouts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1.5rem 2.25rem;
+    margin: 2.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .callouts li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.85rem; }
+  .callouts p { font-size: 1rem; margin: 0; color: var(--text-soft); }
+
+  /* One take in, two files out */
+
+  .flow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.25fr) auto minmax(0, 1fr);
+    gap: 1rem;
+    align-items: stretch;
+    margin-top: 2.25rem;
+  }
+
+  .box {
+    padding: 1.5rem;
+    border: 1px solid var(--rule);
+    border-radius: 1rem;
+    background: var(--surface);
+  }
+
+  .box h3 { margin-bottom: 0.75rem; }
+  .box p, .box li { font-size: 1rem; }
+  .box ul, .box ol { margin: 0; padding-left: 1.2rem; }
+  .box li + li { margin-top: 0.45rem; }
+
+  .box.app { background: var(--panel); border-color: var(--panel); color: var(--cream); }
+  .box.app li::marker { color: var(--gold); font-family: var(--script); font-weight: 700; }
+
+  .file { display: block; font-family: var(--script); font-size: 0.95rem; overflow-wrap: anywhere; }
+  .box .file + p { margin: 0.2rem 0 1rem; color: var(--text-soft); }
+
+  .arrow { align-self: center; color: var(--flamingo); font-size: 1.75rem; font-weight: 700; }
+
+  /* Script files */
+
+  .scripts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+    gap: 1.5rem;
+    margin: 2.25rem 0 1.75rem;
+  }
+
+  figure { margin: 0; }
+
+  figcaption { margin-bottom: 0.5rem; font-size: 1rem; color: var(--text-soft); }
+  figcaption code { color: var(--text); font-weight: 700; }
+
+  pre {
+    margin: 0;
+    padding: 1.25rem 1.5rem;
+    border-radius: 1rem;
+    background: var(--panel);
+    color: var(--cream);
+    font-size: 0.9375rem;
+    line-height: 1.65;
+    overflow-x: auto;
+  }
+
+  pre .t { color: var(--gold); }
+  pre .c { color: #a9a0c4; }
+
+  /* Sync */
+
+  .sync {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2rem 3.5rem;
+    align-items: start;
+  }
+
+  .timeline { margin-top: 0.5rem; padding: 1.75rem 1.5rem 1.5rem; border-radius: 1rem; background: var(--panel); color: var(--cream); }
+
+  .track, .moments { display: grid; grid-template-columns: 1fr 1.5fr 1fr; }
+
+  .track { position: relative; height: 0.5rem; margin: 0 0.4rem 1.1rem; }
+
+  .track span { position: relative; border-radius: 0.25rem; }
+  .track .count { grid-column: 1; background: repeating-linear-gradient(90deg, var(--flamingo) 0 0.6rem, transparent 0.6rem 0.9rem); }
+  .track .take { grid-column: 2 / 4; background: var(--rec); }
+
+  .track span::before, .track .take::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 50%;
+    background: var(--cream);
+    border: 3px solid var(--panel);
+    translate: -50% -50%;
+  }
+
+  .track .take::after { right: 0; translate: 50% -50%; }
+
+  .moments { gap: 1rem; margin: 0; padding: 0; list-style: none; }
+  .moments li { font-size: 0.95rem; line-height: 1.4; color: rgb(255 243 220 / 0.78); }
+  .moments li:nth-child(3) { text-align: right; }
+  .moments b { display: block; margin-bottom: 0.2rem; font-family: var(--script); color: var(--cream); }
+
+  .measure { margin-top: 1.5rem; font-size: 1rem; color: var(--text-soft); }
+
+  /* Features */
+
+  .features {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: 2.25rem 2.75rem;
+    margin-top: 2.25rem;
+  }
+
+  .features article { padding-top: 1rem; border-top: 2px solid var(--rule-strong); }
+  .features p { font-size: 1rem; color: var(--text-soft); }
+
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 1rem; margin: 0; font-size: 1rem; }
+  .keys dt { font-family: var(--script); font-weight: 700; }
+  .keys dd { margin: 0; color: var(--text-soft); }
+
+  /* Install */
+
+  .steps { margin: 2rem 0 2rem; padding-left: 1.6rem; max-width: 66ch; }
+  .steps li { padding-left: 0.4rem; }
+  .steps li + li { margin-top: 0.6rem; }
+  .steps li::marker { font-family: var(--script); font-weight: 700; color: var(--text-soft); }
+
+  .check { max-width: 40rem; margin-bottom: 1.5rem; }
+
+  footer { border-top: 1px solid var(--rule); padding-block: 2rem 3rem; font-size: 1rem; color: var(--text-soft); }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; }
+  footer p { margin: 0; }
+  footer nav { display: flex; gap: 1.25rem; }
+
+  @media (max-width: 56rem) {
+    .intro, .sync { grid-template-columns: minmax(0, 1fr); }
+    .flow { grid-template-columns: minmax(0, 1fr); }
+    .arrow { justify-self: center; rotate: 90deg; line-height: 1; }
+  }
+
+  @media (max-width: 44rem) {
+    /* On a phone, the prompter sits on the dark sky above a square crop of the art. */
+    .stage { display: flex; flex-direction: column-reverse; aspect-ratio: auto; }
+    .stage .art {
+      position: static;
+      height: auto;
+      aspect-ratio: 1;
+      object-position: 76% 50%;
+      mask-image: linear-gradient(to bottom, transparent, #000 22%);
+    }
+    .prompter { width: auto; padding-bottom: 0; }
+    .cue { grid-template-columns: minmax(0, 1fr); }
+    .cue-time { padding: 0 0 0.5rem; }
+    .topbar { grid-template-columns: minmax(0, 1fr) auto; }
+    .topbar nav { grid-row: 2; grid-column: 1 / -1; justify-content: flex-start; }
+    .mark { width: 1.5rem; height: 1.5rem; font-size: 0.8rem; box-shadow: 0 0 0 2px var(--ink); }
+    .track { display: none; }
+    .moments { grid-template-columns: minmax(0, 1fr); }
+    .moments li:nth-child(3) { text-align: left; }
+  }
+</style>
+<script>
+  // Apply a saved choice before the page draws, so that the colors do not change after it shows.
+  try {
+    const theme = localStorage.getItem("theme");
+    if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  } catch {
+    // Some browsers turn off storage, for example for files on the disk. The page then follows
+    // the system setting.
+  }
+</script>
+</head>
+<body>
+<header>
+  <div class="wrap topbar">
+    <a class="brand" href="#top" id="top"><img src="assets/icon-512.png" width="40" height="40" alt="">Voiceover</a>
+    <nav aria-label="Sections">
+      <a href="#window">The window</a>
+      <a href="#how">A take</a>
+      <a href="#script">The script</a>
+      <a href="#sync">Sync</a>
+      <a href="#install">Install</a>
+    </nav>
+    <div class="tools">
+      <a class="github" href="https://github.com/statik/voiceover"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg>GitHub</a>
+      <button class="theme-switch" type="button" role="switch" aria-checked="false" aria-label="Dark mode" hidden></button>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="stage">
+      <img class="art" src="assets/hero-1200.jpg" srcset="assets/hero-1200.jpg 1200w, assets/hero-2400.jpg 2400w" sizes="(min-width: 72rem) 67rem, 100vw" width="2400" height="1200" alt="">
+      <div class="prompter">
+        <p class="cue-line"><span>0:03.2</span><span class="rec">REC</span></p>
+        <h1>Say each line when the video gets there.</h1>
+        <div class="line-bar" aria-hidden="true"><span></span></div>
+        <p class="next">Then Voiceover puts your voice on the video.</p>
+      </div>
+    </div>
+    <div class="intro">
+      <p class="lead">Voiceover is a Mac app for the narration of a demo video. Open the video and a script with a start time for each line, then click Record. The video plays, each line comes up in large text at its time, and Voiceover records your microphone in sync.</p>
+      <div class="actions">
+        <a class="button primary" href="https://github.com/statik/voiceover/releases/latest">Download for Mac</a>
+        <a class="button" href="https://github.com/statik/voiceover">Source on GitHub</a>
+        <p class="fine">macOS 14 or later on Apple silicon. Free and open source, under the MIT license.</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="cue" id="window" aria-labelledby="window-title">
+    <p class="cue-time">0:08.0</p>
+    <div>
+      <h2 id="window-title">The video, the script and the microphone in one window</h2>
+      <p>Open a video and its script, or drop them on the window. The screenshot is real: Voiceover 0.1.0 with a 24-second video and a script of six lines.</p>
+      <figure class="shot">
+        <img src="assets/window.webp" width="1600" height="1105" alt="The Voiceover window. The video is at the top, with player controls. Below it, the script shows six lines, each with a start time and a length. The toolbar has a microphone picker, a level meter and a red Record button.">
+        <span class="mark" style="--x: 19.75%; --y: 8.7%" aria-hidden="true">1</span>
+        <span class="mark" style="--x: 31%; --y: 79%" aria-hidden="true">2</span>
+        <span class="mark" style="--x: 56.5%; --y: 6.5%" aria-hidden="true">3</span>
+        <span class="mark" style="--x: 95%; --y: 7.5%" aria-hidden="true">4</span>
+        <span class="mark" style="--x: 77.4%; --y: 58.6%" aria-hidden="true">5</span>
+      </figure>
+      <ol class="callouts">
+        <li><span class="num" aria-hidden="true">1</span><div><h3>The video</h3><p>Watch it with the player before a take. During a take, it plays from the start, without the controls.</p></div></li>
+        <li><span class="num" aria-hidden="true">2</span><div><h3>The script</h3><p>Each line with its start time and its length. Click a line to move the video to its time.</p></div></li>
+        <li><span class="num" aria-hidden="true">3</span><div><h3>The microphone</h3><p>Pick the microphone. Speak, and make sure that the level bar moves.</p></div></li>
+        <li><span class="num" aria-hidden="true">4</span><div><h3>Record</h3><p>Click Record or press ⌘R. A 3-second countdown starts the take.</p></div></li>
+        <li><span class="num" aria-hidden="true">5</span><div><h3>Reload and export</h3><p>Reload reads the script again after you edit it. Export WebVTT saves the lines as subtitles.</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="cue" id="how" aria-labelledby="how-title">
+    <p class="cue-time">0:12.5</p>
+    <div>
+      <h2 id="how-title">One take, and two new files next to your video</h2>
+      <p>Each take is one pass through the video. Voiceover keeps the voice and the finished video, and never writes over an earlier take.</p>
+      <div class="flow">
+        <div class="box">
+          <h3>You bring</h3>
+          <ul>
+            <li>A video, as <code>.mov</code>, <code>.mp4</code> or <code>.m4v</code>.</li>
+            <li>A script: a text file or a CSV file with a start time for each line.</li>
+          </ul>
+        </div>
+        <span class="arrow" aria-hidden="true">→</span>
+        <div class="box app">
+          <h3>Voiceover</h3>
+          <ol>
+            <li>Counts down for 3 seconds.</li>
+            <li>Starts the video and the recording at the same moment.</li>
+            <li>Shows each line in large text at its time, with the next line below it.</li>
+            <li>Stops 0.5 seconds after the end of the video, or when you press Esc.</li>
+          </ol>
+        </div>
+        <span class="arrow" aria-hidden="true">→</span>
+        <div class="box">
+          <h3>Next to your video</h3>
+          <span class="file">dusk-voiceover-20261210-142233.wav</span>
+          <p>Your voice only. 24-bit, 48 kHz, mono.</p>
+          <span class="file">dusk-voiceover-20261210-142233.mp4</span>
+          <p>The video with your voice. Voiceover copies the picture and does not encode it again.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cue" id="script" aria-labelledby="script-title">
+    <p class="cue-time">0:17.5</p>
+    <div>
+      <h2 id="script-title">Write the script in a text editor or a spreadsheet</h2>
+      <p>Each line of the script has a start time and the text to read. Write the time as seconds (<code>3.2</code>), as minutes and seconds (<code>0:03.2</code>), or with hours (<code>0:00:03.2</code>). The lines must be in time order.</p>
+      <div class="scripts">
+        <figure>
+          <figcaption><code>dusk.txt</code>: a time, spaces or a tab, then the text</figcaption>
+          <pre><span class="c"># Lines that start with # are notes.</span>
+<span class="t">0:00.5</span>  At dusk, the lagoon goes still.
+<span class="t">0:04.0</span>  The last light turns the water gold.
+<span class="t">8.0</span>     A mockingbird starts its evening song.</pre>
+        </figure>
+        <figure>
+          <figcaption><code>dusk.csv</code>: saved from a spreadsheet</figcaption>
+          <pre>Time,Text,Notes
+<span class="t">0:00.5</span>,"At dusk, the lagoon goes still.",Wide
+<span class="t">0:04.0</span>,The last light turns the water gold.,
+<span class="t">0:08.0</span>,A mockingbird starts its evening song.,</pre>
+        </figure>
+      </div>
+      <p>In a CSV file, the time is in the first column and the text in the second. Voiceover ignores the other columns, so you can keep notes there. After you edit the script, press ⇧⌘R to read it again.</p>
+      <p>To make subtitles from the script, choose File ▸ Export Subtitles (WebVTT). Each line shows from its start time until the next line starts.</p>
+    </div>
+  </section>
+
+  <section class="cue" id="sync" aria-labelledby="sync-title">
+    <p class="cue-time">0:21.5</p>
+    <div>
+      <h2 id="sync-title">The voice starts with the video</h2>
+      <div class="sync">
+        <div>
+          <p>When you click Record, Voiceover picks a moment on the Mac's clock 3 seconds ahead as video time 0. The player starts the video at that moment.</p>
+          <p>Each block of sound from the microphone carries the clock time of its first sample. Voiceover keeps the sound from video time 0 on. If the microphone drops sound for more than 5 ms, Voiceover fills the gap with silence, so the rest of the voice stays in place.</p>
+          <p>If you start a line late, move the whole voice earlier or later in steps of 50 ms, up to 1 second, and save the video again.</p>
+        </div>
+        <figure>
+          <div class="timeline">
+            <div class="track" aria-hidden="true"><span class="count"></span><span class="take"></span></div>
+            <ol class="moments">
+              <li><b>Record</b>The countdown shows 3, 2, 1.</li>
+              <li><b>Video time 0</b>The video and the recording start together.</li>
+              <li><b>End + 0.5 s</b>The take stops and saves.</li>
+            </ol>
+          </div>
+          <p class="measure">The tests put a click 0.5 seconds into a voice, put the voice on a video, and find the click within 10 ms of its place. They do this also with the voice moved 0.25 seconds earlier and later.</p>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="cue" id="features" aria-labelledby="features-title">
+    <p class="cue-time">0:26.0</p>
+    <div>
+      <h2 id="features-title">Made for the tenth take as much as the first</h2>
+      <div class="features">
+        <article>
+          <h3>A bar for each line</h3>
+          <p>Under the line to read now, a bar fills as its time runs out. The next line waits below it, in smaller text.</p>
+        </article>
+        <article>
+          <h3>Every take kept</h3>
+          <p>Each take gets its own voice file and video, with the date and the time in the name. Move a take you do not want to the Trash from the review.</p>
+        </article>
+        <article>
+          <h3>Stop when you want</h3>
+          <p>Press Esc to stop a take. If you stop during the countdown, Voiceover keeps nothing.</p>
+        </article>
+        <article>
+          <h3>A microphone that goes away</h3>
+          <p>If the microphone disconnects during a take, Voiceover stops and saves the part that it recorded.</p>
+        </article>
+        <article>
+          <h3>Watch the take at once</h3>
+          <p>When a take ends, the window plays it back. Change the voice timing there, or show the files in the Finder.</p>
+        </article>
+        <article>
+          <h3>Keys for each step</h3>
+          <dl class="keys">
+            <dt>⌘O</dt><dd>Open a video and a script</dd>
+            <dt>⌘R</dt><dd>Record a take</dd>
+            <dt>Esc</dt><dd>Stop the take</dd>
+            <dt>⇧⌘R</dt><dd>Read the script again</dd>
+            <dt>⇧⌘E</dt><dd>Export subtitles</dd>
+          </dl>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="cue" id="install" aria-labelledby="install-title">
+    <p class="cue-time">0:31.0</p>
+    <div>
+      <h2 id="install-title">Install, and record in a few minutes</h2>
+      <p>Voiceover needs a Mac with Apple silicon and macOS 14 or later.</p>
+      <ol class="steps">
+        <li>Download <code>Voiceover-&lt;version&gt;.zip</code> from the <a href="https://github.com/statik/voiceover/releases/latest">latest release</a>, and open it.</li>
+        <li>Move <code>Voiceover.app</code> to the Applications folder.</li>
+        <li>Open Voiceover. macOS does not open it the first time, because Apple did not notarize this build.</li>
+        <li>Open System Settings ▸ Privacy &amp; Security. Find the message about Voiceover, and click Open Anyway.</li>
+        <li>When Voiceover asks for access to the microphone, click Allow.</li>
+      </ol>
+      <p class="check">To check the download, compare its checksum with the <code>.sha256</code> file of the release:</p>
+      <pre class="check">shasum -a 256 Voiceover-*.zip</pre>
+      <p>To build Voiceover from the source, see the <a href="https://github.com/statik/voiceover#readme">README</a>. Something not working? Tell us in an <a href="https://github.com/statik/voiceover/issues">issue</a>.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Voiceover is free software under the MIT license.</p>
+    <nav aria-label="Links">
+      <a href="https://github.com/statik/voiceover/releases">Releases</a>
+      <a href="https://github.com/statik/voiceover/issues">Issues</a>
+      <a href="https://github.com/statik/voiceover">Source</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // The toggle starts at the system setting. A click picks the other mode and saves the choice.
+  const root = document.documentElement;
+  const toggle = document.querySelector(".theme-switch");
+  const systemDark = matchMedia("(prefers-color-scheme: dark)");
+
+  function isDark() {
+    return root.dataset.theme ? root.dataset.theme === "dark" : systemDark.matches;
+  }
+
+  function show() {
+    toggle.setAttribute("aria-checked", String(isDark()));
+  }
+
+  toggle.addEventListener("click", () => {
+    const theme = isDark() ? "light" : "dark";
+    root.dataset.theme = theme;
+    try {
+      localStorage.setItem("theme", theme);
+    } catch {
+      // Without storage, the choice stays until the page closes.
+    }
+    show();
+  });
+  systemDark.addEventListener("change", show);
+  show();
+  toggle.hidden = false;
+</script>
+</body>
+</html>
