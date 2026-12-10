@@ -37,6 +37,10 @@
 	</array>
 	<key>CFBundleExecutable</key>
 	<string>Voiceover</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.statik.voiceover</string>
 	<key>CFBundleInfoDictionaryVersion</key>
