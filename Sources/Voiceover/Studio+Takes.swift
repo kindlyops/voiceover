@@ -78,32 +78,24 @@ extension Studio {
         await save(take, shiftMilliseconds: shiftMilliseconds)
     }
 
-    /// Closes the take sheet. The files of the take stay.
+    /// Keeps the take under review, and closes the take sheet. The take becomes the last take.
     func closeTake() {
-        guard case .reviewing = phase else {
-            return
-        }
-        takePlayer.pause()
-        takePlayer.replaceCurrentItem(with: nil)
-        shiftMilliseconds = 0
-        phase = .idle
-    }
-
-    /// Shows the files of the take under review in the Finder.
-    func revealTake() {
         guard case .reviewing(let take) = phase else {
             return
         }
+        endReview()
+        lastTake = take
+    }
+
+    /// Shows the files of a take in the Finder.
+    func revealTake(_ take: Take) {
         takePlayer.pause()
         NSWorkspace.shared.activateFileViewerSelecting([take.files.output, take.files.voice])
     }
 
-    /// Opens the video with the voice in the default app for videos, for example QuickTime
-    /// Player.
-    func openTake() {
-        guard case .reviewing(let take) = phase else {
-            return
-        }
+    /// Opens the video with the voice of a take in the default app for videos, for example
+    /// QuickTime Player.
+    func openTake(_ take: Take) {
         takePlayer.pause()
         if !NSWorkspace.shared.open(take.files.output) {
             notice = Notice(
@@ -113,12 +105,40 @@ extension Studio {
         }
     }
 
+    /// Puts the video with the voice of a take on the clipboard as a file, as the Finder does.
+    /// Then you can paste the video into a chat, a mail, or a folder. Gives true when the copy
+    /// worked.
+    @discardableResult
+    func copyTake(_ take: Take) -> Bool {
+        let url = take.files.output
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            notice = Notice(
+                title: "Voiceover cannot find \(url.lastPathComponent)",
+                detail: "The video is not in \(url.deletingLastPathComponent().path) now. "
+                    + "Somebody moved it or deleted it.")
+            if lastTake == take {
+                lastTake = nil
+            }
+            return false
+        }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        guard pasteboard.writeObjects([url as NSURL]) else {
+            notice = Notice(
+                title: "Voiceover cannot copy \(url.lastPathComponent)",
+                detail: "The clipboard did not accept the video. Click Show in Finder, and copy "
+                    + "the video from there.")
+            return false
+        }
+        return true
+    }
+
     /// Moves the files of the take under review to the Trash.
     func trashTake() {
         guard case .reviewing(let take) = phase else {
             return
         }
-        closeTake()
+        endReview()
         do {
             for url in [take.files.output, take.files.voice] {
                 try FileManager.default.trashItem(at: url, resultingItemURL: nil)
@@ -128,6 +148,13 @@ extension Studio {
                 title: "Voiceover cannot move the take to the Trash",
                 detail: error.localizedDescription)
         }
+    }
+
+    private func endReview() {
+        takePlayer.pause()
+        takePlayer.replaceCurrentItem(with: nil)
+        shiftMilliseconds = 0
+        phase = .idle
     }
 
     private func save(_ take: Take, shiftMilliseconds shift: Int) async {

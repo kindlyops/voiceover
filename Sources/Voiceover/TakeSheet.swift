@@ -33,7 +33,7 @@ struct TakeSheet: View {
             }
         }
         .padding(20)
-        .frame(minWidth: 640)
+        .frame(minWidth: 760)
         .interactiveDismissDisabled(isSaving)
         .noticeAlert(studio)
         .onChange(of: studio.currentTake) { _, newTake in
@@ -44,7 +44,8 @@ struct TakeSheet: View {
     }
 
     private func header(_ take: Take) -> some View {
-        HStack(alignment: .top) {
+        HStack(spacing: 12) {
+            DraggableFile(url: take.files.output, size: 40)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Listen to Your Take")
                     .font(.title2.weight(.semibold))
@@ -52,17 +53,15 @@ struct TakeSheet: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .textSelection(.enabled)
             }
             Spacer()
-            Button(openTitle(for: take)) {
-                studio.openTake()
+            CopyTakeButton(studio: studio, take: take, title: "Copy Video")
+                .keyboardShortcut("c")
+                .help("Copy the video with your voice, to paste it into another app (⌘C)")
+            ShareLink(item: take.files.output) {
+                Label("Share", systemImage: "square.and.arrow.up")
             }
-            .help("Open the video with your voice in another app")
-            Button("Show in Finder") {
-                studio.revealTake()
-            }
-            .help("Show the video with your voice and the voice file in the Finder")
+            .help("Send the video with your voice with AirDrop, Messages, Mail, or another app")
         }
         .disabled(isSaving)
     }
@@ -109,6 +108,15 @@ struct TakeSheet: View {
                     }
                 }
                 .disabled(studio.shiftMilliseconds == take.savedShiftMilliseconds)
+                Spacer()
+                Button(openTitle(for: take)) {
+                    studio.openTake(take)
+                }
+                .help("Open the video with your voice in another app")
+                Button("Show in Finder") {
+                    studio.revealTake(take)
+                }
+                .help("Show the video with your voice and the voice file in the Finder")
             }
         }
         .disabled(isSaving)

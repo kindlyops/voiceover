@@ -63,6 +63,13 @@ struct StudioCommands: Commands {
             }
             .keyboardShortcut(".")
             .disabled(!studio.isRecording)
+            Button("Copy Last Take") {
+                if let take = studio.lastTake {
+                    studio.copyTake(take)
+                }
+            }
+            .keyboardShortcut("c", modifiers: [.command, .shift])
+            .disabled(studio.lastTake == nil)
             Divider()
             Button("Reload Script") {
                 studio.reloadScript()

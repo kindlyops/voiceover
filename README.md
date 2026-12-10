@@ -18,6 +18,7 @@ The website is at <https://kindlyops.github.io/voiceover/>.
 - Saves your voice as a WAV file, and the video with your voice, next to the video.
 - After each take, shows the video with your voice. Then you keep the take, record another
   take, or discard the take.
+- Lets you copy, share, or drag the video of the last take into another app.
 - Lets you move the voice earlier or later, and save the video again.
 - Reads the script from a text file or from a CSV file, and exports it as WebVTT subtitles.
 
@@ -122,6 +123,16 @@ subtitles with that name.
 
 To watch the take in your default video app, click **Open in QuickTime Player** in the sheet.
 The name of the button shows the name of your default app.
+
+## Share a take
+
+When you keep a take, the **Last take** bar under the script shows it. To share the video with
+your voice, do one of these steps in the bar or in the sheet of the take:
+
+- Click **Copy** (⇧⌘C in the bar, ⌘C in the sheet). Then paste the video into a chat, a mail, or
+  a Finder folder.
+- Click **Share**, and pick AirDrop, Messages, Mail, or another app.
+- Drag the file icon into another app, for example a browser.
 
 You can also open the files from the command line:
 

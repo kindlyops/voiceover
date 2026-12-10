@@ -89,7 +89,13 @@ struct StudioView: View {
                 script: script, zero: recording.zero, videoLength: video.length,
                 extraSeconds: Studio.extraSeconds)
         } else {
-            ScriptPane(studio: studio)
+            VStack(spacing: 0) {
+                ScriptPane(studio: studio)
+                if let take = studio.lastTake {
+                    Divider()
+                    LastTakeBar(studio: studio, take: take)
+                }
+            }
         }
     }
 }
