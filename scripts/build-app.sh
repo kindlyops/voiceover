@@ -13,10 +13,17 @@ identity="${SIGN_IDENTITY:--}"
 swift build --package-path "${root}" -c release -Xswiftc -warnings-as-errors
 bin="$(swift build --package-path "${root}" -c release --show-bin-path)"
 
+# Swift Build links with the toolchain swiftc and without SDKROOT. The linker then records the
+# minimum macOS version as the SDK version, and macOS shows the app in the macOS 14 design, without
+# Liquid Glass. vtool records the SDK that the build used.
+minimum="$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "${root}/App/Info.plist")"
+sdk="$(xcrun --sdk macosx --show-sdk-version)"
+
 mkdir -p "${app}/Contents/MacOS"
-# Copy the binary to a new file, then rename it. An open copy of the app keeps its old file. If
+# Write the binary to a new file, then rename it. An open copy of the app keeps its old file. If
 # the build wrote into that file, macOS would kill the open app for an invalid code signature.
-cp "${bin}/Voiceover" "${app}/Contents/MacOS/Voiceover.new"
+vtool -set-build-version macos "${minimum}" "${sdk}" -replace \
+	-output "${app}/Contents/MacOS/Voiceover.new" "${bin}/Voiceover"
 mv -f "${app}/Contents/MacOS/Voiceover.new" "${app}/Contents/MacOS/Voiceover"
 cp "${root}/App/Info.plist" "${app}/Contents/Info.plist"
 codesign --force --sign "${identity}" --options runtime \
