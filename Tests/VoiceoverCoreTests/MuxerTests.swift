@@ -2,7 +2,7 @@ import AVFoundation
 import Testing
 import VoiceoverCore
 
-@Suite("Mux")
+@Suite("Mux", .timeLimit(.minutes(1)))
 struct MuxerTests {
     @Test(
         "Puts the voice on the video at the time in the voice file, moved by the shift",

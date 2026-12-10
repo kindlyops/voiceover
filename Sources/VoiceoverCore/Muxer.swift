@@ -114,9 +114,7 @@ public enum Muxer {
         let videoIn = AVAssetWriterInput(
             mediaType: .video, outputSettings: nil, sourceFormatHint: video.formatHint)
         videoIn.transform = video.transform
-        videoIn.expectsMediaDataInRealTime = false
         let voiceIn = AVAssetWriterInput(mediaType: .audio, outputSettings: voice.aacSettings)
-        voiceIn.expectsMediaDataInRealTime = false
         guard writer.canAdd(videoIn), writer.canAdd(voiceIn) else {
             throw MuxError.unsupportedOutput(file: url.lastPathComponent)
         }

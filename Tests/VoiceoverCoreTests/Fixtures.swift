@@ -128,7 +128,6 @@ enum Fixtures {
                 AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: size,
                 AVVideoHeightKey: size,
             ])
-        input.expectsMediaDataInRealTime = false
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(
             assetWriterInput: input,
             sourcePixelBufferAttributes: [
@@ -141,8 +140,15 @@ enum Fixtures {
         }
         writer.startSession(atSourceTime: .zero)
         let frameCount = Int((seconds * Double(framesPerSecond)).rounded())
+        let deadline = ContinuousClock.now + .seconds(20)
         for index in 0..<frameCount {
             while !input.isReadyForMoreMediaData {
+                guard writer.status == .writing, ContinuousClock.now < deadline else {
+                    throw FixtureError.cannotMakeVideo(
+                        "The H.264 writer stopped at frame \(index), with status "
+                            + "\(writer.status.rawValue). \(writer.error?.localizedDescription ?? "")"
+                    )
+                }
                 try await Task.sleep(for: .milliseconds(2))
             }
             let pixels = try grayFrame(from: adaptor)
