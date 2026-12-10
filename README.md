@@ -13,6 +13,7 @@ microphone. Then it puts your voice on the video.
   that is left for the line.
 - Saves your voice as a WAV file, and the video with your voice, next to the video.
 - Lets you move the voice earlier or later, and save the video again.
+- Reads the script from a text file or from a CSV file, and exports it as WebVTT subtitles.
 
 ## Install
 
@@ -49,20 +50,53 @@ SIGN_IDENTITY="<name of the certificate>" just run
 
 ## The script
 
-A script is a text file with one line for each part of the voiceover. Each line has the start
-time in seconds, a tab, and the text to read:
+A script has one line for each part of the voiceover. Each line has a start time and the text to
+read. Write the time in one of these forms:
+
+- Seconds, for example `3.2`.
+- Minutes and seconds, for example `0:03.2`.
+- Hours, minutes, and seconds, for example `0:00:03.2`.
+
+The lines must be in time order. The file must be UTF-8.
+
+### Text files
+
+Put the time at the start of the line, then one or more spaces or a tab, then the text. Voiceover
+skips blank lines and lines that start with `#`. Use any file name extension except `.csv`, for
+example `.txt` or `.tsv`.
 
 ```text
-0.3	This is the first line.
-3.2	This line starts 3.2 seconds into the video.
+# Demo voiceover
+0:00.3  This is the first line.
+0:03.2  This line starts 3.2 seconds into the video.
+5.9     A time in seconds also works.
 ```
 
-- The time is in seconds from the start of the video, for example `3.2`.
-- The lines must be in time order.
-- Blank lines are ignored.
-- The file must be UTF-8. Use the `.tsv` or `.txt` file name extension.
+### CSV files
 
-If you change the script in a text editor, click **Reload** (⇧⌘R) to read it again.
+Save the script from a spreadsheet as CSV, with a `.csv` file name extension.
+
+- Put the time in the first column, and the text in the second column.
+- Voiceover ignores other columns, so you can keep notes in a third column.
+- If the time cell of the first row has no digits, for example `Time`, Voiceover reads that row
+  as a header and skips it.
+- Text with commas, quotes, or line breaks must be in double quotes, as spreadsheets write it.
+
+```text
+Time,Text,Notes
+0:00.3,This is the first line.,Wide shot
+0:03.2,"Then, this line.",
+```
+
+If you change the script, click **Reload** (⇧⌘R) to read it again.
+
+## Export subtitles
+
+Choose **File > Export Subtitles (WebVTT)…** (⇧⌘E) to save the script as a WebVTT subtitle file.
+Each line shows from its start time to the start of the next line. The last line shows until the
+end of the video. Lines that start after the end of the video are left out. The default file name
+is the name of the video with `.vtt`, in the folder of the video, because many video players find
+subtitles with that name.
 
 ## Record a take
 

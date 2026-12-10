@@ -25,9 +25,4 @@ public enum TimeText {
         let amount = String(format: "%.2f s", Double(abs(milliseconds)) / 1000)
         return milliseconds > 0 ? "\(amount) later" : "\(amount) earlier"
     }
-
-    /// A number of seconds as short as possible, for example `3.2` or `2`.
-    public static func number(_ seconds: Double) -> String {
-        String(format: "%g", seconds)
-    }
 }

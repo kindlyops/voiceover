@@ -43,6 +43,13 @@ struct StudioCommands: Commands {
             .keyboardShortcut("o")
             .disabled(studio.isBusy)
         }
+        CommandGroup(replacing: .importExport) {
+            Button("Export Subtitles (WebVTT)…") {
+                studio.exportSubtitles()
+            }
+            .keyboardShortcut("e", modifiers: [.command, .shift])
+            .disabled(!studio.canExportSubtitles)
+        }
         CommandMenu("Take") {
             Button("Record") {
                 studio.record()

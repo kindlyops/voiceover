@@ -139,7 +139,9 @@ final class Studio {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.allowedContentTypes = [.movie, .tabSeparatedText, .plainText]
+        panel.allowedContentTypes = [
+            .movie, .commaSeparatedText, .tabSeparatedText, .plainText,
+        ]
         panel.message = "Choose a video, a script, or both."
         guard panel.runModal() == .OK else {
             return
@@ -167,7 +169,8 @@ final class Studio {
             } else {
                 notice = Notice(
                     title: "Voiceover cannot open \(url.lastPathComponent)",
-                    detail: "Open a video (.mp4, .mov, or .m4v) and a script (.tsv or .txt).")
+                    detail: "Open a video (.mp4, .mov, or .m4v) and a script (.txt, .tsv, or .csv)."
+                )
             }
         }
     }
@@ -176,6 +179,38 @@ final class Studio {
     func reloadScript() {
         if let scriptURL {
             loadScript(scriptURL)
+        }
+    }
+
+    /// True when the script can be exported as subtitles. The export needs the video, because the
+    /// last line ends at the end of the video.
+    var canExportSubtitles: Bool {
+        script != nil && video != nil && !isBusy
+    }
+
+    /// Asks for a file name, and writes the script there as WebVTT subtitles. The default name is
+    /// the name of the video with `.vtt`, in the folder of the video, so that video players find
+    /// the subtitles.
+    func exportSubtitles() {
+        guard canExportSubtitles, let script, let video else {
+            return
+        }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "vtt") ?? .plainText]
+        panel.directoryURL = video.url.deletingLastPathComponent()
+        panel.nameFieldStringValue =
+            video.url.deletingPathExtension().appendingPathExtension("vtt").lastPathComponent
+        panel.message = "Save the script as WebVTT subtitles."
+        guard panel.runModal() == .OK, let url = panel.url else {
+            return
+        }
+        do {
+            try script.webVTT(videoLength: video.length)
+                .write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            notice = Notice(
+                title: "Voiceover cannot save \(url.lastPathComponent)",
+                detail: error.localizedDescription)
         }
     }
 

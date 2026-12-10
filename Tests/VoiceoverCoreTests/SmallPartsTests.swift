@@ -21,11 +21,9 @@ struct TimeTextTests {
         #expect(TimeText.shift(milliseconds: milliseconds) == expected)
     }
 
-    @Test("Formats seconds and numbers")
+    @Test("Formats seconds with one decimal")
     func seconds() {
         #expect(TimeText.seconds(2.94) == "2.9 s")
-        #expect(TimeText.number(3.2) == "3.2")
-        #expect(TimeText.number(2) == "2")
     }
 }
 

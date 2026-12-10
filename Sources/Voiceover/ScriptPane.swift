@@ -32,6 +32,13 @@ struct ScriptPane: View {
             }
             .disabled(studio.scriptURL == nil || studio.isBusy)
             .help("Read the script file again (⇧⌘R)")
+            Button {
+                studio.exportSubtitles()
+            } label: {
+                Label("Export WebVTT", systemImage: "captions.bubble")
+            }
+            .disabled(!studio.canExportSubtitles)
+            .help("Save the script as WebVTT subtitles for the video (⇧⌘E)")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -53,8 +60,8 @@ struct ScriptPane: View {
                 Label("No Script", systemImage: "text.alignleft")
             } description: {
                 Text(
-                    "Drop a script here. Each line has a time in seconds, a tab, and the text "
-                        + "to read.")
+                    "Drop a script here: a text file with a time and the text on each line, or "
+                        + "a CSV file with a time column and a text column.")
             }
         }
     }
