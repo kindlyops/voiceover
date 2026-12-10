@@ -4,7 +4,7 @@ Voiceover is a macOS app that helps you record a voiceover for a video. It plays
 shows each line of your script in large text when it is time to read it, and records your
 microphone. Then it puts your voice on the video.
 
-The website is at <https://statik.github.io/voiceover/>.
+The website is at <https://kindlyops.github.io/voiceover/>.
 
 ## Features
 
@@ -20,9 +20,8 @@ The website is at <https://statik.github.io/voiceover/>.
 ## Install
 
 Download the `.zip` file of the latest release from the
-[Releases page](https://github.com/statik/voiceover/releases), and follow the install steps
-there. Apple did not notarize the build, so the first time you open the app, you must click
-**Open Anyway** in System Settings > Privacy & Security.
+[Releases page](https://github.com/kindlyops/voiceover/releases), and follow the install steps
+there. The app is signed with the Kindly Ops Developer ID and notarized by Apple.
 
 ## Requirements
 
@@ -149,7 +148,7 @@ stream has a gap of more than 5 ms, Voiceover fills it with silence, so the voic
 | `just lint` | Checks the format of the Swift code and the shell scripts. |
 | `just format` | Formats the Swift code and the shell scripts. |
 | `just app` | Builds `build/Voiceover.app`. |
-| `scripts/package-release.sh <version>` | Builds the app and packs it as `dist/Voiceover-<version>.zip`. |
+| `scripts/package-release.sh <version>` | Builds the app and packs it as `dist/Voiceover-<version>.zip`. With `SIGN_IDENTITY` and `NOTARY_PROFILE`, it also notarizes the app. |
 | `scripts/make-test-videos.sh` | Makes the test videos again. It needs `ffmpeg` with `libx264`. |
 | `just art` | Draws the app icon and the website images with `art/scene.swift`. |
 
@@ -167,11 +166,18 @@ prek install
 
 ## Make a release
 
+A Kindly Ops maintainer makes each release. The Mac that has the Developer ID key is not
+available to the workflows of this repository, so a workflow in the private
+`kindlyops/voiceover-release` repository signs and publishes the app.
+
 1. Change `CFBundleShortVersionString` in `App/Info.plist` to the new version, for example
-   `0.2.0`, and merge the change.
-2. Make a tag for the version, for example `v0.2.0`, and push the tag to GitHub.
-3. The Release workflow tests the code, builds the app, and publishes the release with the
-   `.zip` file and its checksum.
+   `0.2.0`. Add 1 to `CFBundleVersion`. Merge the change.
+2. Make a tag for the version on `main`, for example `v0.2.0`, and push the tag. Only a
+   repository admin can make a `v` tag.
+3. Start the release: `gh workflow run release.yml --repo kindlyops/voiceover-release -f tag=v0.2.0`.
+4. The workflow tests the code at the tag, builds the app, and signs it with the Kindly Ops
+   Developer ID. Then it notarizes the app with `scripts/package-release.sh`, and publishes the
+   release with the `.zip` file and its checksum.
 
 ## License
 
