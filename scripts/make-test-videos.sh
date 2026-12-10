@@ -1,8 +1,8 @@
 #!/bin/bash
 # Makes the gray H.264 test videos in Tests/VoiceoverCoreTests/Resources with ffmpeg and libx264.
 #
-# The tests use these files and do not encode video. On the virtual machines that run CI, the test
-# run stopped when the tests made H.264 videos with AVAssetWriter.
+# The tests copy these files, so they do not need a video encoder, and every run uses the same
+# video samples.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

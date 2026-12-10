@@ -2,7 +2,9 @@ import AVFoundation
 import Testing
 import VoiceoverCore
 
-@Suite("Mux", .timeLimit(.minutes(1)))
+// The mux tests call AVFoundation methods that block their thread. In series, they block only one
+// thread of the concurrency pool, so the other tests and the time limit still run.
+@Suite("Mux", .serialized, .timeLimit(.minutes(1)))
 struct MuxerTests {
     @Test(
         "Puts the voice on the video at the time in the voice file, moved by the shift",
@@ -19,7 +21,7 @@ struct MuxerTests {
         #expect(try await output.loadTracks(withMediaType: .audio).count == 1)
         let length = try await output.load(.duration).seconds
         #expect(abs(length - 2) < 0.05)
-        let click = try #require(try await Fixtures.firstLoudTime(in: files.output))
+        let click = try #require(try Fixtures.firstLoudTime(in: files.output))
         #expect(abs(click - expectedClick) < 0.01, "The click is at \(click) s.")
     }
 

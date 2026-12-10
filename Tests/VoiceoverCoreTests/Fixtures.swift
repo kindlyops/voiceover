@@ -59,42 +59,20 @@ enum Fixtures {
     }
 
     /// The time of the first sample louder than `threshold` in the audio track of a file.
-    static func firstLoudTime(in url: URL, threshold: Float = 0.3) async throws -> Double? {
-        let asset = AVURLAsset(url: url)
-        let track = try #require(try await asset.loadTracks(withMediaType: .audio).first)
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(
-            track: track,
-            outputSettings: [
-                AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32,
-                AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false,
-                AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: 1,
-            ])
-        reader.add(output)
-        #expect(reader.startReading())
-        while let buffer = output.copyNextSampleBuffer() {
-            let samples = try floats(in: buffer)
-            let rate = buffer.formatDescription?.audioStreamBasicDescription?.mSampleRate ?? 1
-            if let index = samples.firstIndex(where: { abs($0) > threshold }) {
-                return buffer.presentationTimeStamp.seconds + Double(index) / rate
-            }
+    ///
+    /// AVAudioFile decodes with an audio converter. AVAssetReader decodes AAC through an audio
+    /// queue, and on the CI virtual machines that queue never gives a sample.
+    static func firstLoudTime(in url: URL, threshold: Float = 0.3) throws -> Double? {
+        let file = try AVAudioFile(forReading: url)
+        let format = file.processingFormat
+        let buffer = try #require(
+            AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length)))
+        try file.read(into: buffer)
+        let samples = try #require(buffer.floatChannelData?[0])
+        for index in 0..<Int(buffer.frameLength) where abs(samples[index]) > threshold {
+            return Double(index) / format.sampleRate
         }
         return nil
-    }
-
-    private static func floats(in buffer: CMSampleBuffer) throws -> [Float] {
-        let block = try #require(buffer.dataBuffer)
-        let count = block.dataLength / MemoryLayout<Float>.size
-        var samples = [Float](repeating: 0, count: count)
-        let status = samples.withUnsafeMutableBytes { bytes in
-            guard let base = bytes.baseAddress else {
-                return kCMBlockBufferBadPointerParameterErr
-            }
-            return CMBlockBufferCopyDataBytes(
-                block, atOffset: 0, dataLength: block.dataLength, destination: base)
-        }
-        #expect(status == noErr)
-        return samples
     }
 
     private static func makeVoice(at url: URL, seconds: Double) throws {
