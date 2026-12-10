@@ -7,6 +7,8 @@ let package = Package(
     targets: [
         .target(name: "VoiceoverCore"),
         .executableTarget(name: "Voiceover", dependencies: ["VoiceoverCore"]),
-        .testTarget(name: "VoiceoverCoreTests", dependencies: ["VoiceoverCore"]),
+        .testTarget(
+            name: "VoiceoverCoreTests", dependencies: ["VoiceoverCore"],
+            resources: [.copy("Resources")]),
     ]
 )

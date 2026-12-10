@@ -148,6 +148,7 @@ stream has a gap of more than 5 ms, Voiceover fills it with silence, so the voic
 | `just format` | Formats the Swift code and the shell scripts. |
 | `just app` | Builds `build/Voiceover.app`. |
 | `scripts/package-release.sh <version>` | Builds the app and packs it as `dist/Voiceover-<version>.zip`. |
+| `scripts/make-test-videos.sh` | Makes the test videos again. It needs `ffmpeg` with `libx264`. |
 
 The code that does not need a microphone or a window is in `Sources/VoiceoverCore`, with tests
 in `Tests/VoiceoverCoreTests`. The app is in `Sources/Voiceover`.

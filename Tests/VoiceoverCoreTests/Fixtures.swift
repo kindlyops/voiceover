@@ -32,7 +32,6 @@ struct FixtureFiles {
 }
 
 enum FixtureError: Error {
-    case cannotMakeVideo(String)
     case cannotMakeVoice
 }
 
@@ -40,15 +39,21 @@ enum Fixtures {
     static let sampleRate = 48_000.0
     static let clickTime = 0.5
 
-    /// A gray H.264 video, and a silent WAV voice with a 10 ms click at `clickTime`.
+    /// A copy of a gray H.264 video from the test resources, and a silent WAV voice with a 10 ms
+    /// click at `clickTime`. `scripts/make-test-videos.sh` makes the videos, 1 s and 2 s long.
     static func make(
-        in folder: TemporaryFolder, videoSeconds: Double, voiceSeconds: Double
-    ) async throws -> FixtureFiles {
+        in folder: TemporaryFolder, videoSeconds: Int, voiceSeconds: Double
+    ) throws -> FixtureFiles {
         let files = FixtureFiles(
             video: folder.url.appendingPathComponent("video.mp4"),
             voice: folder.url.appendingPathComponent("voice.wav"),
             output: folder.url.appendingPathComponent("take.mp4"))
-        try await makeVideo(at: files.video, seconds: videoSeconds)
+        let video = try #require(
+            Bundle.module.url(
+                forResource: "gray-\(videoSeconds)s", withExtension: "mp4",
+                subdirectory: "Resources"),
+            "There is no \(videoSeconds) s test video. Add it to scripts/make-test-videos.sh.")
+        try FileManager.default.copyItem(at: video, to: files.video)
         try makeVoice(at: files.voice, seconds: voiceSeconds)
         return files
     }
@@ -116,67 +121,5 @@ enum Fixtures {
             samples[index] = 0.8
         }
         try file.write(from: buffer)
-    }
-
-    private static func makeVideo(at url: URL, seconds: Double) async throws {
-        let size = 64
-        let framesPerSecond: Int32 = 10
-        let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-        let input = AVAssetWriterInput(
-            mediaType: .video,
-            outputSettings: [
-                AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: size,
-                AVVideoHeightKey: size,
-            ])
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
-            assetWriterInput: input,
-            sourcePixelBufferAttributes: [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-                kCVPixelBufferWidthKey as String: size, kCVPixelBufferHeightKey as String: size,
-            ])
-        writer.add(input)
-        guard writer.startWriting() else {
-            throw FixtureError.cannotMakeVideo(writer.error?.localizedDescription ?? "")
-        }
-        writer.startSession(atSourceTime: .zero)
-        let frameCount = Int((seconds * Double(framesPerSecond)).rounded())
-        let deadline = ContinuousClock.now + .seconds(20)
-        for index in 0..<frameCount {
-            while !input.isReadyForMoreMediaData {
-                guard writer.status == .writing, ContinuousClock.now < deadline else {
-                    throw FixtureError.cannotMakeVideo(
-                        "The H.264 writer stopped at frame \(index), with status "
-                            + "\(writer.status.rawValue). \(writer.error?.localizedDescription ?? "")"
-                    )
-                }
-                try await Task.sleep(for: .milliseconds(2))
-            }
-            let pixels = try grayFrame(from: adaptor)
-            let time = CMTime(value: CMTimeValue(index), timescale: framesPerSecond)
-            guard adaptor.append(pixels, withPresentationTime: time) else {
-                throw FixtureError.cannotMakeVideo(writer.error?.localizedDescription ?? "")
-            }
-        }
-        input.markAsFinished()
-        writer.endSession(atSourceTime: CMTime(seconds: seconds, preferredTimescale: 600))
-        await writer.finishWriting()
-        guard writer.status == .completed else {
-            throw FixtureError.cannotMakeVideo(writer.error?.localizedDescription ?? "")
-        }
-    }
-
-    private static func grayFrame(
-        from adaptor: AVAssetWriterInputPixelBufferAdaptor
-    ) throws -> CVPixelBuffer {
-        let pool = try #require(adaptor.pixelBufferPool)
-        var pixels: CVPixelBuffer?
-        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pixels)
-        let buffer = try #require(pixels)
-        CVPixelBufferLockBaseAddress(buffer, [])
-        if let base = CVPixelBufferGetBaseAddress(buffer) {
-            memset(base, 0x80, CVPixelBufferGetDataSize(buffer))
-        }
-        CVPixelBufferUnlockBaseAddress(buffer, [])
-        return buffer
     }
 }

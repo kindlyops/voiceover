@@ -9,7 +9,7 @@ struct MuxerTests {
         arguments: [(0.0, 0.5), (0.25, 0.75), (-0.25, 0.25)])
     func placesVoice(shift: Double, expectedClick: Double) async throws {
         let folder = try TemporaryFolder()
-        let files = try await Fixtures.make(in: folder, videoSeconds: 2, voiceSeconds: 1.5)
+        let files = try Fixtures.make(in: folder, videoSeconds: 2, voiceSeconds: 1.5)
         try await Muxer.mux(
             MuxRequest(
                 video: files.video, voice: files.voice, output: files.output, voiceShift: shift))
@@ -26,7 +26,7 @@ struct MuxerTests {
     @Test("Cuts a voice that is longer than the video")
     func cutsLongVoice() async throws {
         let folder = try TemporaryFolder()
-        let files = try await Fixtures.make(in: folder, videoSeconds: 1, voiceSeconds: 3)
+        let files = try Fixtures.make(in: folder, videoSeconds: 1, voiceSeconds: 3)
         try await Muxer.mux(
             MuxRequest(video: files.video, voice: files.voice, output: files.output, voiceShift: 0))
         let length = try await AVURLAsset(url: files.output).load(.duration).seconds
@@ -36,7 +36,7 @@ struct MuxerTests {
     @Test("Replaces the output of an earlier save")
     func replacesOutput() async throws {
         let folder = try TemporaryFolder()
-        let files = try await Fixtures.make(in: folder, videoSeconds: 1, voiceSeconds: 1)
+        let files = try Fixtures.make(in: folder, videoSeconds: 1, voiceSeconds: 1)
         try Data("old".utf8).write(to: files.output)
         try await Muxer.mux(
             MuxRequest(video: files.video, voice: files.voice, output: files.output, voiceShift: 0))
@@ -48,7 +48,7 @@ struct MuxerTests {
     @Test("Reports a video file with no video track, and leaves no files")
     func rejectsAudioAsVideo() async throws {
         let folder = try TemporaryFolder()
-        let files = try await Fixtures.make(in: folder, videoSeconds: 1, voiceSeconds: 1)
+        let files = try Fixtures.make(in: folder, videoSeconds: 1, voiceSeconds: 1)
         let request = MuxRequest(
             video: files.voice, voice: files.voice, output: files.output, voiceShift: 0)
         await #expect(throws: MuxError.noVideoTrack(file: "voice.wav")) {
@@ -60,7 +60,7 @@ struct MuxerTests {
     @Test("Reports a shift that moves all of the voice outside the video")
     func rejectsLargeShift() async throws {
         let folder = try TemporaryFolder()
-        let files = try await Fixtures.make(in: folder, videoSeconds: 1, voiceSeconds: 1)
+        let files = try Fixtures.make(in: folder, videoSeconds: 1, voiceSeconds: 1)
         let request = MuxRequest(
             video: files.video, voice: files.voice, output: files.output, voiceShift: 1)
         await #expect(throws: MuxError.voiceOutsideVideo) {
@@ -71,7 +71,7 @@ struct MuxerTests {
     @Test("Reports an output file type that it cannot write")
     func rejectsOutputType() async throws {
         let folder = try TemporaryFolder()
-        let files = try await Fixtures.make(in: folder, videoSeconds: 1, voiceSeconds: 1)
+        let files = try Fixtures.make(in: folder, videoSeconds: 1, voiceSeconds: 1)
         let output = folder.url.appendingPathComponent("take.avi")
         let request = MuxRequest(
             video: files.video, voice: files.voice, output: output, voiceShift: 0)
