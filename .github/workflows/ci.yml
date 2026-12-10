@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, test, and build the app
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint
+        run: swift format lint --strict --recursive Package.swift Sources Tests
+      - name: Build the tests
+        run: swift build --build-tests -Xswiftc -warnings-as-errors
+      - name: Test
+        timeout-minutes: 5
+        run: swift test --skip-build
+      - name: Build the app
+        run: scripts/build-app.sh

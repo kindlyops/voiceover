@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build and publish the release
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the tests
+        run: swift build --build-tests -Xswiftc -warnings-as-errors
+      - name: Test
+        timeout-minutes: 5
+        run: swift test --skip-build
+      - name: Build and pack the app
+        env:
+          TAG: ${{ github.ref_name }}
+        run: scripts/package-release.sh "${TAG#v}"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: >
+          gh release create "${TAG}"
+          --repo "${GITHUB_REPOSITORY}"
+          --title "Voiceover ${TAG#v}"
+          --notes-file .github/release-notes.md
+          --generate-notes
+          dist/Voiceover-*.zip dist/Voiceover-*.zip.sha256
