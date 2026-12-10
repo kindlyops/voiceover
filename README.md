@@ -4,6 +4,8 @@ Voiceover is a macOS app that helps you record a voiceover for a video. It plays
 shows each line of your script in large text when it is time to read it, and records your
 microphone. Then it puts your voice on the video.
 
+The website is at <https://statik.github.io/voiceover/>.
+
 ## Features
 
 - Shows the video and the script side by side, with the start time of each line.
@@ -149,6 +151,10 @@ stream has a gap of more than 5 ms, Voiceover fills it with silence, so the voic
 | `just app` | Builds `build/Voiceover.app`. |
 | `scripts/package-release.sh <version>` | Builds the app and packs it as `dist/Voiceover-<version>.zip`. |
 | `scripts/make-test-videos.sh` | Makes the test videos again. It needs `ffmpeg` with `libx264`. |
+| `just art` | Draws the app icon and the website images with `art/scene.swift`. |
+
+The website is the one page in `site`. When a push to `main` changes `site`, the Pages
+workflow publishes it.
 
 The code that does not need a microphone or a window is in `Sources/VoiceoverCore`, with tests
 in `Tests/VoiceoverCoreTests`. The app is in `Sources/Voiceover`.
