@@ -1,0 +1,12 @@
+## SwiftPM
+.build/
+.swiftpm/
+
+## The app bundle from scripts/build-app.sh
+build/
+
+## macOS
+.DS_Store
+
+## Release packages from scripts/package-release.sh
+dist/
