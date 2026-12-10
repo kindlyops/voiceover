@@ -16,7 +16,7 @@ struct VoiceoverApp: App {
     }
 }
 
-/// Opens the files from the Finder and from `open -a Voiceover <files>`.
+/// Opens the files from the Finder and from the `open` command.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let studio = Studio()

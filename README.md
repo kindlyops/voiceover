@@ -14,6 +14,8 @@ The website is at <https://kindlyops.github.io/voiceover/>.
 - Shows the line to read now in large text, the next line below it, and a bar for the time
   that is left for the line.
 - Saves your voice as a WAV file, and the video with your voice, next to the video.
+- After each take, shows the video with your voice. Then you keep the take, record another
+  take, or discard the take.
 - Lets you move the voice earlier or later, and save the video again.
 - Reads the script from a text file or from a CSV file, and exports it as WebVTT subtitles.
 
@@ -108,8 +110,15 @@ subtitles with that name.
    is used. The next line shows below.
 5. The take stops 0.5 seconds after the end of the video. To stop it before then, press Esc or
    ⌘. (Command-period). If you stop it during the countdown, Voiceover does not keep it.
-6. Watch the take. If the voice is late or early, change **Voice timing**, then click **Save
-   With This Timing**.
+6. When the take stops, a sheet shows the video with your voice. Press Space to play it.
+7. If the voice is late or early, change **Voice timing**, then click **Save With This Timing**.
+8. Pick one of these:
+   - **Keep Take** (Return or Esc) keeps the files of the take and closes the sheet.
+   - **Record Another Take** (⌘R) keeps this take and starts a new take.
+   - **Discard Take** (⌘⌫) moves the files of the take to the Trash.
+
+To watch the take in your default video app, click **Open in QuickTime Player** in the sheet.
+The name of the button shows the name of your default app.
 
 You can also open the files from the command line:
 

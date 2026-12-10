@@ -1,32 +1,17 @@
 import SwiftUI
 import VoiceoverCore
 
-/// The main window: the video on one side, and the script, the prompter, or the take on the
-/// other side.
+/// The main window: the video on one side, and the script or the prompter on the other side. A
+/// sheet shows each take after it stops.
 struct StudioView: View {
     @Bindable var studio: Studio
 
     var body: some View {
         GeometryReader { geometry in
-            let aspectRatio = studio.video?.aspectRatio ?? 0.5
-            if aspectRatio < 1 {
-                HStack(spacing: 0) {
-                    videoPane
-                        .frame(
-                            width: min(geometry.size.height * aspectRatio, geometry.size.width / 2))
-                    Divider()
-                    sidePane
+            panes(in: geometry.size)
+                .sheet(isPresented: takeSheetIsPresented) {
+                    TakeSheet(studio: studio, playerSize: takePlayerSize(room: geometry.size))
                 }
-            } else {
-                VStack(spacing: 0) {
-                    videoPane
-                        .frame(
-                            height: min(
-                                geometry.size.width / aspectRatio, geometry.size.height * 0.55))
-                    Divider()
-                    sidePane
-                }
-            }
         }
         .frame(minWidth: 820, minHeight: 560)
         .toolbar {
@@ -38,29 +23,54 @@ struct StudioView: View {
             }
             return !urls.isEmpty
         }
-        .alert(
-            studio.notice?.title ?? "",
-            isPresented: Binding(
-                get: { studio.notice != nil },
-                set: { isPresented in
-                    if !isPresented {
-                        studio.notice = nil
-                    }
-                }),
-            presenting: studio.notice
-        ) { _ in
-            Button("OK") {}
-        } message: { notice in
-            Text(notice.detail)
-        }
+        .noticeAlert(studio, isEnabled: studio.currentTake == nil)
         .task {
             await studio.start()
         }
     }
 
+    @ViewBuilder private func panes(in size: CGSize) -> some View {
+        let aspectRatio = studio.video?.aspectRatio ?? 0.5
+        if aspectRatio < 1 {
+            HStack(spacing: 0) {
+                videoPane
+                    .frame(width: min(size.height * aspectRatio, size.width / 2))
+                Divider()
+                sidePane
+            }
+        } else {
+            VStack(spacing: 0) {
+                videoPane
+                    .frame(height: min(size.width / aspectRatio, size.height * 0.55))
+                Divider()
+                sidePane
+            }
+        }
+    }
+
+    /// The sheet shows while a take saves and while you review it. When the sheet closes, the take
+    /// closes.
+    private var takeSheetIsPresented: Binding<Bool> {
+        Binding(
+            get: { studio.currentTake != nil },
+            set: { isPresented in
+                if !isPresented {
+                    studio.closeTake()
+                }
+            })
+    }
+
+    /// The size of the player in the take sheet: as large as fits in the window, in the shape of
+    /// the video.
+    private func takePlayerSize(room: CGSize) -> CGSize {
+        let aspectRatio = studio.video?.aspectRatio ?? 16 / 9
+        let width = max(160, min(800, room.width - 80, min(560, room.height - 280) * aspectRatio))
+        return CGSize(width: width, height: width / aspectRatio)
+    }
+
     @ViewBuilder private var videoPane: some View {
         if studio.video != nil {
-            PlayerView(player: studio.visiblePlayer, showsControls: !studio.isRecording)
+            PlayerView(player: studio.sourcePlayer, showsControls: !studio.isRecording)
                 .allowsHitTesting(!studio.isRecording)
         } else {
             ContentUnavailableView {
@@ -72,22 +82,34 @@ struct StudioView: View {
     }
 
     @ViewBuilder private var sidePane: some View {
-        switch studio.phase {
-        case .recording(let recording):
-            if let script = studio.script, let video = studio.video {
-                PrompterView(script: script, zero: recording.zero, videoLength: video.length)
-            }
-        case .saving:
-            ProgressView("Saving the take…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .reviewing(let take):
-            VStack(spacing: 0) {
-                TakeReviewView(studio: studio, take: take)
-                Divider()
-                ScriptPane(studio: studio)
-            }
-        case .idle:
+        if case .recording(let recording) = studio.phase, let script = studio.script,
+            let video = studio.video
+        {
+            PrompterView(script: script, zero: recording.zero, videoLength: video.length)
+        } else {
             ScriptPane(studio: studio)
+        }
+    }
+}
+
+extension View {
+    /// Shows the notice of the studio in an alert. While `isEnabled` is false, the notice waits,
+    /// for example while a sheet shows it.
+    func noticeAlert(_ studio: Studio, isEnabled: Bool = true) -> some View {
+        alert(
+            studio.notice?.title ?? "",
+            isPresented: Binding(
+                get: { isEnabled && studio.notice != nil },
+                set: { isPresented in
+                    if !isPresented && isEnabled {
+                        studio.notice = nil
+                    }
+                }),
+            presenting: studio.notice
+        ) { _ in
+            Button("OK") {}
+        } message: { notice in
+            Text(notice.detail)
         }
     }
 }
