@@ -27,23 +27,6 @@ jobs:
         run: swift build --build-tests -Xswiftc -warnings-as-errors
       - name: Test
         timeout-minutes: 5
-        run: |
-          swift test --skip-build &
-          tests=$!
-          for _ in $(seq 1 60); do
-            kill -0 "${tests}" 2>/dev/null || break
-            sleep 1
-          done
-          if kill -0 "${tests}" 2>/dev/null; then
-            echo "The tests still run after 60 s. Stacks of the test processes:"
-            for pid in $(pgrep -f "swiftpm-testing-helper|PackageTests|xctest"); do
-              ps -o pid,command -p "${pid}"
-              sudo sample "${pid}" 3 -file "/tmp/sample-${pid}.txt" >/dev/null 2>&1 || true
-              cat "/tmp/sample-${pid}.txt" || true
-            done
-            kill "${tests}"
-            exit 1
-          fi
-          wait "${tests}"
+        run: swift test --skip-build
       - name: Build the app
         run: scripts/build-app.sh
