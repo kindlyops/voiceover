@@ -14,7 +14,10 @@ swift build --package-path "${root}" -c release -Xswiftc -warnings-as-errors
 bin="$(swift build --package-path "${root}" -c release --show-bin-path)"
 
 mkdir -p "${app}/Contents/MacOS"
-cp "${bin}/Voiceover" "${app}/Contents/MacOS/Voiceover"
+# Copy the binary to a new file, then rename it. An open copy of the app keeps its old file. If
+# the build wrote into that file, macOS would kill the open app for an invalid code signature.
+cp "${bin}/Voiceover" "${app}/Contents/MacOS/Voiceover.new"
+mv -f "${app}/Contents/MacOS/Voiceover.new" "${app}/Contents/MacOS/Voiceover"
 cp "${root}/App/Info.plist" "${app}/Contents/Info.plist"
 codesign --force --sign "${identity}" --options runtime \
 	--entitlements "${root}/App/Voiceover.entitlements" "${app}"
