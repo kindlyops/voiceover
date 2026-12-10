@@ -21,7 +21,7 @@ The website is at <https://kindlyops.github.io/voiceover/>.
 
 Download the `.zip` file of the latest release from the
 [Releases page](https://github.com/kindlyops/voiceover/releases), and follow the install steps
-there. The app is signed with the Kindly Ops Developer ID and notarized by Apple.
+there. The app is signed with a Developer ID and notarized by Apple.
 
 ## Requirements
 
@@ -166,18 +166,23 @@ prek install
 
 ## Make a release
 
-A Kindly Ops maintainer makes each release. The Mac that has the Developer ID key is not
-available to the workflows of this repository, so a workflow in the private
-`kindlyops/voiceover-release` repository signs and publishes the app.
+A maintainer makes each release. The Mac that signs the app is not available to the workflows
+of this repository, so a workflow in the private `kindlyops/voiceover-release` repository signs
+and publishes the app.
 
 1. Change `CFBundleShortVersionString` in `App/Info.plist` to the new version, for example
    `0.2.0`. Add 1 to `CFBundleVersion`. Merge the change.
 2. Make a tag for the version on `main`, for example `v0.2.0`, and push the tag. Only a
    repository admin can make a `v` tag.
-3. Start the release: `gh workflow run release.yml --repo kindlyops/voiceover-release -f tag=v0.2.0`.
-4. The workflow tests the code at the tag, builds the app, and signs it with the Kindly Ops
-   Developer ID. Then it notarizes the app with `scripts/package-release.sh`, and publishes the
-   release with the `.zip` file and its checksum.
+3. Start the release:
+
+   ```sh
+   gh workflow run release.yml --repo kindlyops/voiceover-release -f tag=v0.2.0
+   ```
+
+4. The workflow tests the code at the tag, and builds and signs the app. Then it notarizes the
+   app with `scripts/package-release.sh`, and publishes the release with the `.zip` file and
+   its checksum.
 
 ## License
 
