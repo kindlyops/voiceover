@@ -42,6 +42,11 @@ fi
 # Show the errors, warnings, and notices, without the list of files that actool wrote.
 grep -v -e "^/\* com.apple.actool.compilation-results \*/" -e "^${root}/build/" -e "^$" \
 	"${actool_log}" || true
-codesign --force --sign "${identity}" --options runtime \
+# Notarization needs a secure timestamp from Apple. An ad-hoc signature cannot have one.
+timestamp=(--timestamp)
+if [ "${identity}" = "-" ]; then
+	timestamp=(--timestamp=none)
+fi
+codesign --force --sign "${identity}" --options runtime "${timestamp[@]}" \
 	--entitlements "${root}/App/Voiceover.entitlements" "${app}"
 echo "Built ${app}"
