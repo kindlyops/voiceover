@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Lint
-        run: swift format lint --strict --recursive Package.swift Sources Tests
+        run: swift format lint --strict --recursive Package.swift Sources Tests art
       - name: Build the tests
         run: swift build --build-tests -Xswiftc -warnings-as-errors
       - name: Test

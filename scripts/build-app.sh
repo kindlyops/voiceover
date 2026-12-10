@@ -26,6 +26,22 @@ vtool -set-build-version macos "${minimum}" "${sdk}" -replace \
 	-output "${app}/Contents/MacOS/Voiceover.new" "${bin}/Voiceover"
 mv -f "${app}/Contents/MacOS/Voiceover.new" "${app}/Contents/MacOS/Voiceover"
 cp "${root}/App/Info.plist" "${app}/Contents/Info.plist"
+
+# actool compiles the Icon Composer file into Assets.car for macOS 26 and later, and into
+# AppIcon.icns for earlier versions. Info.plist names the icon, so the partial plist is not used.
+mkdir -p "${app}/Contents/Resources"
+actool_log="${root}/build/actool.log"
+if ! xcrun actool "${root}/App/AppIcon.icon" --compile "${app}/Contents/Resources" \
+	--platform macosx --minimum-deployment-target "${minimum}" --app-icon AppIcon \
+	--output-partial-info-plist "${root}/build/AppIcon-partial.plist" \
+	--output-format human-readable-text --errors --warnings --notices >"${actool_log}"; then
+	cat "${actool_log}" >&2
+	echo "actool could not compile App/AppIcon.icon. Its output is above." >&2
+	exit 1
+fi
+# Show the errors, warnings, and notices, without the list of files that actool wrote.
+grep -v -e "^/\* com.apple.actool.compilation-results \*/" -e "^${root}/build/" -e "^$" \
+	"${actool_log}" || true
 codesign --force --sign "${identity}" --options runtime \
 	--entitlements "${root}/App/Voiceover.entitlements" "${app}"
 echo "Built ${app}"
