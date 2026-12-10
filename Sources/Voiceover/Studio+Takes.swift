@@ -76,7 +76,7 @@ extension Studio {
         await save(take, shiftMilliseconds: shiftMilliseconds)
     }
 
-    /// Goes back from the take to the video.
+    /// Closes the take sheet. The files of the take stay.
     func closeTake() {
         guard case .reviewing = phase else {
             return
@@ -92,7 +92,23 @@ extension Studio {
         guard case .reviewing(let take) = phase else {
             return
         }
+        takePlayer.pause()
         NSWorkspace.shared.activateFileViewerSelecting([take.files.output, take.files.voice])
+    }
+
+    /// Opens the video with the voice in the default app for videos, for example QuickTime
+    /// Player.
+    func openTake() {
+        guard case .reviewing(let take) = phase else {
+            return
+        }
+        takePlayer.pause()
+        if !NSWorkspace.shared.open(take.files.output) {
+            notice = Notice(
+                title: "Voiceover cannot open \(take.files.output.lastPathComponent)",
+                detail: "No app on this Mac opens this type of video. Click Show in Finder, and "
+                    + "open the video from there.")
+        }
     }
 
     /// Moves the files of the take under review to the Trash.
@@ -113,7 +129,7 @@ extension Studio {
     }
 
     private func save(_ take: Take, shiftMilliseconds shift: Int) async {
-        phase = .saving
+        phase = .saving(take)
         takePlayer.replaceCurrentItem(with: nil)
         let request = MuxRequest(
             video: take.files.video, voice: take.files.voice, output: take.files.output,
@@ -137,11 +153,11 @@ extension Studio {
         show(saved)
     }
 
+    /// Puts the take in the take player. The take plays only when you start it.
     private func show(_ take: Take) {
         shiftMilliseconds = take.savedShiftMilliseconds
         phase = .reviewing(take)
         takePlayer.replaceCurrentItem(with: AVPlayerItem(url: take.files.output))
-        takePlayer.play()
     }
 
     private func removeEmptyVoice(_ url: URL) {

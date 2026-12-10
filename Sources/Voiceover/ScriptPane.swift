@@ -54,7 +54,7 @@ struct ScriptPane: View {
         } else if let script = studio.script {
             ScriptList(
                 script: script, videoLength: studio.video?.length ?? .infinity,
-                player: studio.visiblePlayer)
+                player: studio.sourcePlayer)
         } else {
             ContentUnavailableView {
                 Label("No Script", systemImage: "text.alignleft")

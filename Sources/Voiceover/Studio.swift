@@ -28,11 +28,12 @@ struct Take: Equatable {
 }
 
 enum Phase: Equatable {
-    /// No take is in progress. The player shows the video.
+    /// No take is in progress.
     case idle
     case recording(Recording)
-    case saving
-    /// The player shows the video with the voice of the take.
+    /// The take sheet shows that the video with the voice saves.
+    case saving(Take)
+    /// The take sheet shows the video with the voice of the take.
     case reviewing(Take)
 }
 
@@ -95,9 +96,12 @@ final class Studio {
         }
     }
 
-    /// The player that the window shows.
-    var visiblePlayer: AVPlayer {
-        if case .reviewing = phase { takePlayer } else { sourcePlayer }
+    /// The take that saves or that is under review. The take sheet shows it.
+    var currentTake: Take? {
+        switch phase {
+        case .saving(let take), .reviewing(let take): take
+        case .idle, .recording: nil
+        }
     }
 
     /// Why a take cannot start now, or nil when it can.
