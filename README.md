@@ -11,6 +11,8 @@ The website is at <https://kindlyops.github.io/voiceover/>.
 - Shows the video and the script side by side, with the start time of each line.
 - Lets you pick the microphone, and shows its level.
 - Counts down for 3 seconds, then plays the video and records your voice.
+- After the end of the video, records for 10 more seconds, so that you can say more. Then it
+  cuts the silence at the end.
 - Shows the line to read now in large text, the next line below it, and a bar for the time
   that is left for the line.
 - Saves your voice as a WAV file, and the video with your voice, next to the video.
@@ -108,8 +110,9 @@ subtitles with that name.
 3. Click **Record** (⌘R). A 3-second countdown starts.
 4. Read each line when it shows in large text. The bar shows how much of the time for the line
    is used. The next line shows below.
-5. The take stops 0.5 seconds after the end of the video. To stop it before then, press Esc or
-   ⌘. (Command-period). If you stop it during the countdown, Voiceover does not keep it.
+5. When the video ends, the recording continues for 10 seconds, so that you can say more. A
+   countdown shows the time that is left. To stop the take before then, press Esc or ⌘.
+   (Command-period). If you stop it during the countdown, Voiceover does not keep it.
 6. When the take stops, a sheet shows the video with your voice. Press Space to play it.
 7. If the voice is late or early, change **Voice timing**, then click **Save With This Timing**.
 8. Pick one of these:
@@ -133,12 +136,24 @@ in the folder of the video:
 
 | File | Contents |
 | --- | --- |
-| `demo-voiceover-20261210-142233.wav` | Your voice only, 24-bit, 48 kHz, mono. The first sample is at the start of the video. |
+| `demo-voiceover-20261210-142233.wav` | Your voice only, 24-bit, 48 kHz, mono. The first sample is at the start of the video. The file has all of the take. |
 | `demo-voiceover-20261210-142233.mp4` | The video with your voice as AAC. |
 
 The output has the same container as the video for `.mov` and `.m4v` files, and `.mp4` for all
 other videos. Voiceover copies the video samples without a new encode. The output does not keep
 the audio of the video.
+
+Voiceover cuts the silence at the end of the video with your voice:
+
+- If you do not speak after the end of the video, the output has the same length as the video.
+- If you speak after the end of the video, the output ends 0.5 seconds after your last sound.
+  The last frame of the video stays on the screen until the output ends.
+- The output does not use the last 0.3 seconds of the take. That part can have the sound of
+  the key or the click that stopped the take.
+
+To find your last sound, Voiceover measures the level of each 50 ms of the voice. A part is
+sound when it is 12 dB louder than the noise of the room. The noise is the level of the
+quietest tenth of the take.
 
 ## How the sync works
 

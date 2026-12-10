@@ -37,12 +37,12 @@ enum FixtureError: Error {
 
 enum Fixtures {
     static let sampleRate = 48_000.0
-    static let clickTime = 0.5
 
     /// A copy of a gray H.264 video from the test resources, and a silent WAV voice with a 10 ms
-    /// click at `clickTime`. `scripts/make-test-videos.sh` makes the videos, 1 s and 2 s long.
+    /// click at `clickTime` seconds. `scripts/make-test-videos.sh` makes the videos, 1 s and 2 s
+    /// long.
     static func make(
-        in folder: TemporaryFolder, videoSeconds: Int, voiceSeconds: Double
+        in folder: TemporaryFolder, videoSeconds: Int, voiceSeconds: Double, clickTime: Double = 0.5
     ) throws -> FixtureFiles {
         let files = FixtureFiles(
             video: folder.url.appendingPathComponent("video.mp4"),
@@ -54,7 +54,7 @@ enum Fixtures {
                 subdirectory: "Resources"),
             "There is no \(videoSeconds) s test video. Add it to scripts/make-test-videos.sh.")
         try FileManager.default.copyItem(at: video, to: files.video)
-        try makeVoice(at: files.voice, seconds: voiceSeconds)
+        try makeVoice(at: files.voice, seconds: voiceSeconds, clickTime: clickTime)
         return files
     }
 
@@ -75,7 +75,7 @@ enum Fixtures {
         return nil
     }
 
-    private static func makeVoice(at url: URL, seconds: Double) throws {
+    private static func makeVoice(at url: URL, seconds: Double, clickTime: Double) throws {
         let settings: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate,
             AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 24, AVLinearPCMIsFloatKey: false,

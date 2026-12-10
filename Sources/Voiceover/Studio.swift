@@ -21,10 +21,14 @@ struct Recording: Equatable {
 /// A take on disk: the voice as WAV, and the video with the voice.
 struct Take: Equatable {
     let files: TakeFiles
+    /// The seconds of the voice file that the video with the voice can use. It does not include
+    /// the end of the take, where the sound of the stop can be.
     let voiceSeconds: Double
     let peakDecibels: Float
     /// The voice timing in the output file, in milliseconds. Positive is later.
     var savedShiftMilliseconds: Int
+    /// The length of the output file, in seconds. It is 0 until the first save.
+    var outputSeconds: Double
 }
 
 enum Phase: Equatable {
@@ -55,8 +59,12 @@ struct Notice: Identifiable {
 @Observable
 final class Studio {
     static let countdownSeconds = 3.0
-    /// The recording continues for this long after the end of the video.
-    static let tailSeconds = 0.5
+    /// The recording continues for this long after the end of the video, so that you can say
+    /// more.
+    static let extraSeconds = 10.0
+    /// The video with the voice leaves out this much of the end of each take. That part can have
+    /// the sound of the key or the click that stopped the take.
+    static let stopSoundSeconds = 0.3
     /// A take with a peak below this level recorded almost nothing.
     static let quietDecibels: Float = -45
     static let microphoneKey = "microphoneID"

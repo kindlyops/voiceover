@@ -2,6 +2,10 @@ import AVFoundation
 
 /// The part of the voice that goes into the output, and where it goes. All values are seconds.
 public struct VoiceClip: Equatable, Sendable {
+    /// When the sound continues after the end of the video, the clip keeps this much of the voice
+    /// after the end of the sound.
+    public static let afterSoundSeconds = 0.5
+
     /// The time in the voice file where the clip starts.
     public let sourceStart: Double
     /// The time in the output where the clip starts.
@@ -9,15 +13,31 @@ public struct VoiceClip: Equatable, Sendable {
     /// The length of the clip.
     public let length: Double
 
-    /// Fits the voice into the video, moved later by `shift` seconds (earlier when negative). It
-    /// is nil when no part of the voice is inside the video.
-    public init?(shift: Double, voiceLength: Double, videoLength: Double) {
+    /// Fits the voice into the output, moved later by `shift` seconds (earlier when negative).
+    ///
+    /// The clip ends at the end of the video. When the sound of the voice continues after the end
+    /// of the video, the clip ends `afterSoundSeconds` after the end of the sound. The clip is nil
+    /// when no part of the voice is inside the video.
+    ///
+    /// - Parameters:
+    ///   - shift: Moves the voice later, in seconds. A negative value moves it earlier.
+    ///   - voiceLength: The seconds of the voice file to use, from its start.
+    ///   - soundEnd: The time in the voice file where the last sound ends.
+    ///   - videoLength: The length of the video.
+    public init?(shift: Double, voiceLength: Double, soundEnd: Double, videoLength: Double) {
         sourceStart = max(0, -shift)
         outputStart = max(0, shift)
-        length = min(voiceLength - sourceStart, videoLength - outputStart)
-        guard length > 0 else {
+        let videoEnd = videoLength - shift
+        let end = soundEnd > videoEnd ? soundEnd + Self.afterSoundSeconds : videoEnd
+        length = min(voiceLength, end) - sourceStart
+        guard length > 0, outputStart < videoLength else {
             return nil
         }
+    }
+
+    /// The time in the output where the clip ends.
+    public var outputEnd: Double {
+        outputStart + length
     }
 }
 
@@ -28,12 +48,15 @@ public struct MuxRequest: Equatable, Sendable {
     public let output: URL
     /// Moves the voice later, in seconds. A negative value moves it earlier.
     public let voiceShift: Double
+    /// The seconds of the voice file to use, from its start. The mux leaves out the rest.
+    public let voiceLength: Double
 
-    public init(video: URL, voice: URL, output: URL, voiceShift: Double) {
+    public init(video: URL, voice: URL, output: URL, voiceShift: Double, voiceLength: Double) {
         self.video = video
         self.voice = voice
         self.output = output
         self.voiceShift = voiceShift
+        self.voiceLength = voiceLength
     }
 }
 
@@ -65,17 +88,23 @@ extension MuxError: LocalizedError {
 
 /// Puts a voice on a video. The video samples are copied without a new encode. The voice is
 /// encoded as AAC. The output does not keep the audio of the video.
+///
+/// When the sound of the voice continues after the end of the video, the output is longer than
+/// the video. The last frame of the video stays on the screen until the voice ends.
 public enum Muxer {
-    /// Writes the output file. When the output file exists, the new file replaces it only after
-    /// the write is complete.
-    public static func mux(_ request: MuxRequest) async throws {
+    /// Writes the output file, and gives its length in seconds. When the output file exists, the
+    /// new file replaces it only after the write is complete.
+    public static func mux(_ request: MuxRequest) async throws -> Double {
         let fileType = try fileType(for: request.output)
         let video = try await VideoInput(url: request.video)
         let voice = try await VoiceInput(url: request.voice)
+        let voiceLength = min(voice.length.seconds, request.voiceLength)
+        let soundEnd = try voice.soundEnd(within: voiceLength)
         guard
             let clip = VoiceClip(
                 shift: request.voiceShift,
-                voiceLength: voice.length.seconds,
+                voiceLength: voiceLength,
+                soundEnd: soundEnd,
                 videoLength: video.length.seconds
             )
         else {
@@ -85,8 +114,10 @@ public enum Muxer {
         let temporary = folder.appendingPathComponent(
             ".voiceover-\(UUID().uuidString).\(request.output.pathExtension)")
         do {
-            try await write(video: video, voice: voice, clip: clip, to: temporary, as: fileType)
+            let end = try await write(
+                video: video, voice: voice, clip: clip, to: temporary, as: fileType)
             try moveIntoPlace(temporary, at: request.output)
+            return end.seconds
         } catch {
             // The write error is the one to report. A failed delete of the temporary file is
             // less important, so it is not reported.
@@ -105,9 +136,12 @@ public enum Muxer {
         }
     }
 
+    /// Writes the output, and gives the time where it ends.
     private static func write(
         video: VideoInput, voice: VoiceInput, clip: VoiceClip, to url: URL, as fileType: AVFileType
-    ) async throws {
+    ) async throws -> CMTime {
+        let end = max(
+            video.length, CMTime(seconds: clip.outputEnd, preferredTimescale: voice.timescale))
         let composition = AVMutableComposition()
         let voiceTrack = try voice.insert(clip, into: composition)
         let writer = try AVAssetWriter(outputURL: url, fileType: fileType)
@@ -139,7 +173,8 @@ public enum Muxer {
             throw failure("start \(url.lastPathComponent)", writer.error)
         }
         writer.startSession(atSourceTime: .zero)
-        let videoPump = SamplePump(from: videoOut, to: videoIn, label: "video")
+        let videoPump = SamplePump(
+            from: videoOut, to: videoIn, label: "video", lengthensLastBy: end - video.length)
         let voicePump = SamplePump(from: voiceOut, to: voiceIn, label: "voice")
         async let videoDone: Void = videoPump.run()
         async let voiceDone: Void = voicePump.run()
@@ -148,14 +183,18 @@ public enum Muxer {
         if videoReader.status == .failed {
             throw failure("read the video", videoReader.error)
         }
+        if let problem = videoPump.problem {
+            throw MuxError.failed(step: "hold the last frame of the video", reason: problem)
+        }
         if voiceReader.status == .failed {
             throw failure("read the voice", voiceReader.error)
         }
-        writer.endSession(atSourceTime: video.length)
+        writer.endSession(atSourceTime: end)
         await writer.finishWriting()
         guard writer.status == .completed else {
             throw failure("write \(url.lastPathComponent)", writer.error)
         }
+        return end
     }
 
     private static func moveIntoPlace(_ temporary: URL, at output: URL) throws {
@@ -167,7 +206,7 @@ public enum Muxer {
         }
     }
 
-    private static func failure(_ step: String, _ error: (any Error)?) -> MuxError {
+    fileprivate static func failure(_ step: String, _ error: (any Error)?) -> MuxError {
         .failed(step: step, reason: error?.localizedDescription ?? "AVFoundation gave no reason.")
     }
 
@@ -239,6 +278,44 @@ private struct VoiceInput {
         ]
     }
 
+    /// A time scale with one step for each sample.
+    var timescale: CMTimeScale {
+        CMTimeScale(sampleRate.rounded())
+    }
+
+    /// The end of the last sound in the first `length` seconds of the voice, in its first
+    /// channel.
+    func soundEnd(within length: Double) throws -> Double {
+        let file: AVAudioFile
+        do {
+            file = try AVAudioFile(forReading: asset.url)
+        } catch {
+            throw Muxer.failure("read the voice", error)
+        }
+        let format = file.processingFormat
+        guard
+            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 48_000),
+            let samples = buffer.floatChannelData?[0]
+        else {
+            throw Muxer.failure("read the voice", nil)
+        }
+        let limit = min(file.length, AVAudioFramePosition(length * format.sampleRate))
+        var finder = SoundEnd(sampleRate: format.sampleRate)
+        while file.framePosition < limit {
+            let count = min(AVAudioFramePosition(buffer.frameCapacity), limit - file.framePosition)
+            do {
+                try file.read(into: buffer, frameCount: AVAudioFrameCount(count))
+            } catch {
+                throw Muxer.failure("read the voice", error)
+            }
+            guard buffer.frameLength > 0 else {
+                break
+            }
+            finder.add(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
+        }
+        return finder.seconds
+    }
+
     /// Adds the clip to a new audio track of the composition.
     func insert(
         _ clip: VoiceClip, into composition: AVMutableComposition
@@ -250,7 +327,6 @@ private struct VoiceInput {
             throw MuxError.failed(
                 step: "add the voice track", reason: "AVFoundation gave no reason.")
         }
-        let timescale = CMTimeScale(sampleRate.rounded())
         let range = CMTimeRange(
             start: CMTime(seconds: clip.sourceStart, preferredTimescale: timescale),
             duration: CMTime(seconds: clip.length, preferredTimescale: timescale))
@@ -262,17 +338,32 @@ private struct VoiceInput {
 
 /// Copies the samples of a reader output to a writer input.
 ///
-/// AVFoundation calls the request block on `queue` only, so the output, the input, and
-/// `finished` are used from one thread at a time. That rule makes the class `@unchecked Sendable`.
+/// AVFoundation calls the request block on `queue` only, so the output, the input, and the
+/// state of the pump are used from one thread at a time. That rule makes the class
+/// `@unchecked Sendable`. Read `problem` only after `run()` returns.
 private final class SamplePump: @unchecked Sendable {
     private let output: AVAssetReaderOutput
     private let input: AVAssetWriterInput
     private let queue: DispatchQueue
+    /// The last frame lasts this much longer, so that the video shows it until the end of the
+    /// output.
+    private let lengthensLastBy: CMTime
+    /// The newest sample with a frame, and the empty marker samples after it. The pump keeps them
+    /// until it knows if the frame is the last one.
+    private var held: [CMSampleBuffer] = []
+    /// The samples that can go to the writer, in order.
+    private var ready: [CMSampleBuffer] = []
     private var finished = false
+    /// Why the pump cannot make the last sample longer.
+    private(set) var problem: String?
 
-    init(from output: AVAssetReaderOutput, to input: AVAssetWriterInput, label: String) {
+    init(
+        from output: AVAssetReaderOutput, to input: AVAssetWriterInput, label: String,
+        lengthensLastBy: CMTime = .zero
+    ) {
         self.output = output
         self.input = input
+        self.lengthensLastBy = lengthensLastBy
         queue = DispatchQueue(label: "voiceover.mux.\(label)")
     }
 
@@ -290,12 +381,88 @@ private final class SamplePump: @unchecked Sendable {
             return
         }
         while input.isReadyForMoreMediaData {
-            guard let buffer = output.copyNextSampleBuffer(), input.append(buffer) else {
+            guard let buffer = nextBuffer(), input.append(buffer) else {
                 finished = true
                 input.markAsFinished()
                 continuation.resume()
                 return
             }
         }
+    }
+
+    /// The next sample, or nil after the last sample or after a problem.
+    private func nextBuffer() -> CMSampleBuffer? {
+        guard lengthensLastBy > .zero else {
+            return output.copyNextSampleBuffer()
+        }
+        while ready.isEmpty {
+            guard let buffer = output.copyNextSampleBuffer() else {
+                guard !held.isEmpty, let last = lengthenedHeld() else {
+                    return nil
+                }
+                ready = last
+                held = []
+                break
+            }
+            if buffer.numSamples > 0 {
+                ready = held
+                held = [buffer]
+            } else if held.isEmpty {
+                ready = [buffer]
+            } else {
+                held.append(buffer)
+            }
+        }
+        return ready.removeFirst()
+    }
+
+    /// The held samples, with changed times: the last frame lasts `lengthensLastBy` longer, and
+    /// the markers after it move that much later. A marker such as the start of the empty media
+    /// at the end of the track must move, or the track ends at the old time. It is nil after a
+    /// problem.
+    private func lengthenedHeld() -> [CMSampleBuffer]? {
+        do {
+            var samples: [CMSampleBuffer] = []
+            for (index, buffer) in held.enumerated() {
+                samples.append(try retimed(buffer, isLastFrame: index == 0))
+            }
+            return samples
+        } catch {
+            problem = error.localizedDescription
+            return nil
+        }
+    }
+
+    private func retimed(_ buffer: CMSampleBuffer, isLastFrame: Bool) throws -> CMSampleBuffer {
+        var entries: CMItemCount = 0
+        CMSampleBufferGetSampleTimingInfoArray(
+            buffer, entryCount: 0, arrayToFill: nil, entriesNeededOut: &entries)
+        guard entries > 0 else {
+            return buffer
+        }
+        var timing = try buffer.sampleTimingInfos()
+        if isLastFrame {
+            guard buffer.numSamples == 1, timing.count == 1, timing[0].duration.isNumeric else {
+                throw PumpError.lastFrameHasNoLength
+            }
+            timing[0].duration = timing[0].duration + lengthensLastBy
+        } else {
+            for index in timing.indices {
+                let entry = timing[index]
+                timing[index].presentationTimeStamp = entry.presentationTimeStamp + lengthensLastBy
+                if entry.decodeTimeStamp.isNumeric {
+                    timing[index].decodeTimeStamp = entry.decodeTimeStamp + lengthensLastBy
+                }
+            }
+        }
+        return try CMSampleBuffer(copying: buffer, withNewTiming: timing)
+    }
+}
+
+private enum PumpError: Error, LocalizedError {
+    case lastFrameHasNoLength
+
+    var errorDescription: String? {
+        "The last sample of the video does not have one frame with a length."
     }
 }
