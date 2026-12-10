@@ -85,10 +85,11 @@ struct TakeSheet: View {
     private func details(_ take: Take) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(
-                "Press Space to play and pause. Voice: \(TimeText.seconds(take.voiceSeconds)). "
+                "Press Space to play and pause. \(lengthText(take)) "
                     + "Loudest point: \(Int(take.peakDecibels.rounded())) dB."
             )
             .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
             if take.peakDecibels < Studio.quietDecibels {
                 Label(
                     "The microphone recorded almost nothing. Check the microphone and its level.",
@@ -134,6 +135,17 @@ struct TakeSheet: View {
             .help("Keep this take, and go back to the video (Return or Esc)")
         }
         .disabled(isSaving)
+    }
+
+    /// The length of the video with the voice, and the part of it after the end of the video.
+    private func lengthText(_ take: Take) -> String {
+        let length = "Length: \(TimeText.cueTime(take.outputSeconds))."
+        let extra = take.outputSeconds - (studio.video?.length ?? take.outputSeconds)
+        guard extra >= 0.05 else {
+            return length
+        }
+        return "\(length) Your voice continues for \(TimeText.seconds(extra)) after the end of "
+            + "the video."
     }
 
     /// The title of the button that opens the take, with the name of the default app for it.

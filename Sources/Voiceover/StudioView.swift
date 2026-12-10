@@ -85,7 +85,9 @@ struct StudioView: View {
         if case .recording(let recording) = studio.phase, let script = studio.script,
             let video = studio.video
         {
-            PrompterView(script: script, zero: recording.zero, videoLength: video.length)
+            PrompterView(
+                script: script, zero: recording.zero, videoLength: video.length,
+                extraSeconds: Studio.extraSeconds)
         } else {
             ScriptPane(studio: studio)
         }

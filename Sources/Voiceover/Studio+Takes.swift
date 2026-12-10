@@ -29,7 +29,7 @@ extension Studio {
             }
             sourcePlayer.setRate(1, time: .zero, atHostTime: HostClock.time(atSeconds: zero))
         }
-        let end = zero + video.length + Self.tailSeconds
+        let end = zero + video.length + Self.extraSeconds
         stopTask = Task { [weak self] in
             do {
                 try await Task.sleep(for: .seconds(max(0, end - HostClock.now())))
@@ -40,7 +40,8 @@ extension Studio {
         }
     }
 
-    /// Stops the take and saves it. A take that stops during the countdown is not kept.
+    /// Stops the take and saves it. A take that stops during the countdown, or right after it, is
+    /// not kept.
     func stop() async {
         guard case .recording(let recording) = phase else {
             return
@@ -57,14 +58,15 @@ extension Studio {
             notice = Notice(title: "The take failed", detail: error.localizedDescription)
             return
         }
-        guard voice.frames > 0 else {
+        let voiceSeconds = voice.seconds - Self.stopSoundSeconds
+        guard voiceSeconds > 0 else {
             phase = .idle
-            removeEmptyVoice(recording.files.voice)
+            removeShortVoice(recording.files.voice)
             return
         }
         let take = Take(
-            files: recording.files, voiceSeconds: voice.seconds,
-            peakDecibels: voice.peakDecibels, savedShiftMilliseconds: 0)
+            files: recording.files, voiceSeconds: voiceSeconds,
+            peakDecibels: voice.peakDecibels, savedShiftMilliseconds: 0, outputSeconds: 0)
         await save(take, shiftMilliseconds: 0)
     }
 
@@ -133,9 +135,10 @@ extension Studio {
         takePlayer.replaceCurrentItem(with: nil)
         let request = MuxRequest(
             video: take.files.video, voice: take.files.voice, output: take.files.output,
-            voiceShift: Double(shift) / 1000)
+            voiceShift: Double(shift) / 1000, voiceLength: take.voiceSeconds)
+        let outputSeconds: Double
         do {
-            try await Muxer.mux(request)
+            outputSeconds = try await Muxer.mux(request)
         } catch {
             notice = Notice(
                 title: "Voiceover cannot save the video with the voice",
@@ -150,6 +153,7 @@ extension Studio {
         }
         var saved = take
         saved.savedShiftMilliseconds = shift
+        saved.outputSeconds = outputSeconds
         show(saved)
     }
 
@@ -160,12 +164,12 @@ extension Studio {
         takePlayer.replaceCurrentItem(with: AVPlayerItem(url: take.files.output))
     }
 
-    private func removeEmptyVoice(_ url: URL) {
+    private func removeShortVoice(_ url: URL) {
         do {
             try FileManager.default.removeItem(at: url)
         } catch {
             notice = Notice(
-                title: "Voiceover cannot delete the empty voice file \(url.lastPathComponent)",
+                title: "Voiceover cannot delete the short voice file \(url.lastPathComponent)",
                 detail: error.localizedDescription)
         }
     }
